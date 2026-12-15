@@ -10,10 +10,23 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 import updater
 import downloader
+import telemetry
 try:
     import samsung
 except Exception:
     samsung = None
+
+# ---- tabela de erros: codigo -> (titulo curto, explicacao basica) ----
+ERROR_TABLE = {
+    "E100": ("CDN bloqueou o download", "O servidor recusa download direto. Baixe pelo navegador."),
+    "E101": ("Arquivo incompleto", "Terminou fora do tamanho esperado. Clique em Baixar de novo para retomar."),
+    "E102": ("Falha de rede", "Nao foi possivel completar a conexao. Verifique a internet."),
+    "E110": ("Sem link", "A versao selecionada nao tem link para baixar."),
+    "E200": ("Falha na Samsung (FUS)", "Nao foi possivel falar com o servidor da Samsung."),
+    "E201": ("IMEI necessario", "Este firmware exige um IMEI valido do aparelho."),
+    "E400": ("Atualizacao falhou", "Nao foi possivel baixar ou aplicar a atualizacao."),
+    "E999": ("Erro inesperado", "Algo deu errado. O relatorio foi salvo."),
+}
 
 UA = "DownloadFirm/1.0 (+firmware link resolver; single-user)"
 OUR_REPO = "https://raw.githubusercontent.com/downloadfirm-crypto/realmefw/main/"
@@ -923,10 +936,49 @@ class App(tk.Tk):
         if msg:
             self._set_status(msg)
 
+    # ---------- tela de erro (overlay glass) ----------
+    def _error(self, code, detail="", action_label=None, action=None):
+        title, basic = ERROR_TABLE.get(code, ERROR_TABLE["E999"])
+        self._set_status("%s - %s" % (code, title))
+        ov = tk.Frame(self, bg=CARD); ov.place(relx=0, rely=0, relwidth=1, relheight=1)
+        card = tk.Frame(ov, bg=GLASS, highlightbackground="#e0556a", highlightthickness=2)
+        card.place(relx=0.5, rely=0.5, anchor="center", width=540, height=360)
+        cv = tk.Canvas(card, width=96, height=96, bg=GLASS, highlightthickness=0)
+        cv.pack(pady=(26, 6))
+        cv.create_oval(14, 14, 82, 82, outline="#e0556a", width=4)
+        cv.create_line(36, 36, 60, 60, fill="#e0556a", width=5, capstyle="round")
+        cv.create_line(60, 36, 36, 60, fill="#e0556a", width=5, capstyle="round")
+        tk.Label(card, text="Erro %s" % code, bg=GLASS, fg="#ff9db0",
+                 font=("Consolas", 20, "bold")).pack()
+        tk.Label(card, text=title, bg=GLASS, fg=TXT, font=("Segoe UI", 13, "bold")).pack(pady=(4, 0))
+        tk.Label(card, text=basic, bg=GLASS, fg=SUB, font=("Segoe UI", 10),
+                 wraplength=460, justify="center").pack(pady=(6, 0))
+        rep = tk.Label(card, text="", bg=GLASS, fg=MUTE, font=("Segoe UI", 8))
+        rep.pack(pady=(10, 0))
+        bf = ttk.Frame(card, style="Card.TFrame"); bf.pack(pady=(14, 0))
+
+        def close():
+            try:
+                ov.destroy()
+            except Exception:
+                pass
+        if action_label and action:
+            ttk.Button(bf, text=action_label, style="Dl.TButton",
+                       command=lambda: (close(), action())).pack(side="left", padx=6)
+        ttk.Button(bf, text="Fechar", style="Soft.TButton", command=close).pack(side="left", padx=6)
+
+        # relatorio automatico (salva local; envia ao GitHub se habilitado)
+        def send():
+            num = telemetry.report(code, title, detail)
+            self.after(0, lambda: rep.config(
+                text=("relatorio enviado (#%s)" % num) if num else "relatorio salvo localmente"))
+        rep.config(text="enviando relatorio...")
+        threading.Thread(target=send, daemon=True).start()
+
     def _download(self):
         u = self._cur()
         if not u:
-            self._set_status("Selecione uma versao com link para baixar.")
+            self._error("E110")
             return
         if u.startswith("SAMSUNG|"):
             _, model, region, imei, fw = u.split("|", 4)
@@ -955,29 +1007,19 @@ class App(tk.Tk):
             except downloader.Cancelled:
                 self.after(0, lambda: self._dl_end("Download cancelado"))
                 return
-            except downloader.HotlinkBlocked:
-                def hb():
-                    self._dl_end("CDN bloqueou o download direto")
-                    if messagebox.askyesno("CDN bloqueado",
-                            "Este servidor recusa download direto (protecao de link).\n"
-                            "Abrir no navegador para baixar?"):
-                        webbrowser.open_new_tab(u)
-                self.after(0, hb)
+            except downloader.HotlinkBlocked as e:
+                det = "url=%s | %s" % (u, e)
+                self.after(0, lambda: (self._dl_end(),
+                    self._error("E100", det, action_label="Abrir no navegador",
+                                action=lambda: webbrowser.open_new_tab(u))))
                 return
             except downloader.SizeMismatch as e:
-                msg = str(e)
-                def sz():
-                    self._dl_end("Tamanho incorreto: " + msg)
-                    messagebox.showerror("Download incompleto",
-                        "O arquivo terminou fora do tamanho esperado:\n%s\n\n"
-                        "O download parcial foi mantido (.part) para retomar: clique "
-                        "em Baixar de novo no mesmo local para continuar.\n\nLog:\n%s"
-                        % (msg, downloader.LOG_FILE))
-                self.after(0, sz)
+                det = "%s | %s" % (u, e)
+                self.after(0, lambda: (self._dl_end(), self._error("E101", det)))
                 return
             except Exception as e:
-                msg = str(e)
-                self.after(0, lambda: self._dl_end("Falha: " + msg))
+                det = "%s | %s" % (u, e)
+                self.after(0, lambda: (self._dl_end(), self._error("E102", det)))
                 return
 
             def done_ui():
@@ -1016,7 +1058,8 @@ class App(tk.Tk):
                 if not imei_try:
                     self.after(0, lambda: self._samsung_ask_imei(model, work))
                     return
-                self.after(0, lambda: self._dl_end("Samsung falhou: " + msg))
+                det = "%s/%s %s | %s" % (model, region, fw, msg)
+                self.after(0, lambda: (self._dl_end(), self._error("E200", det)))
                 return
 
             def done_ui():

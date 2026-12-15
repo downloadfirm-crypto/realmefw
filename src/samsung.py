@@ -289,6 +289,70 @@ def download_decrypt(model, region, out_dir, fw=None, progress=None, cancel=None
     return dec_path
 
 
+# ---------------- catalogo de modelos e regioes (para pre-selecao) ----------------
+# Lista curada dos modelos mais comuns (2019-2025). Nao e exaustiva: a UI permite
+# digitar qualquer codigo SM-xxxx que nao esteja aqui.
+SAMSUNG_MODELS = [
+    # Galaxy S
+    ("SM-S938B", "Galaxy S25 Ultra"), ("SM-S931B", "Galaxy S25"), ("SM-S936B", "Galaxy S25+"),
+    ("SM-S928B", "Galaxy S24 Ultra"), ("SM-S921B", "Galaxy S24"), ("SM-S926B", "Galaxy S24+"),
+    ("SM-S918B", "Galaxy S23 Ultra"), ("SM-S911B", "Galaxy S23"), ("SM-S916B", "Galaxy S23+"),
+    ("SM-S901B", "Galaxy S22"), ("SM-S906B", "Galaxy S22+"), ("SM-S908B", "Galaxy S22 Ultra"),
+    ("SM-G991B", "Galaxy S21"), ("SM-G996B", "Galaxy S21+"), ("SM-G998B", "Galaxy S21 Ultra"),
+    ("SM-G990B", "Galaxy S21 FE"), ("SM-G980F", "Galaxy S20"), ("SM-G985F", "Galaxy S20+"),
+    ("SM-G988B", "Galaxy S20 Ultra"), ("SM-G781B", "Galaxy S20 FE"),
+    ("SM-G973F", "Galaxy S10"), ("SM-G975F", "Galaxy S10+"), ("SM-G970F", "Galaxy S10e"),
+    # Galaxy Note
+    ("SM-N981B", "Galaxy Note20"), ("SM-N986B", "Galaxy Note20 Ultra"),
+    ("SM-N970F", "Galaxy Note10"), ("SM-N975F", "Galaxy Note10+"),
+    # Galaxy Z (dobraveis)
+    ("SM-F956B", "Galaxy Z Fold6"), ("SM-F741B", "Galaxy Z Flip6"),
+    ("SM-F946B", "Galaxy Z Fold5"), ("SM-F731B", "Galaxy Z Flip5"),
+    ("SM-F936B", "Galaxy Z Fold4"), ("SM-F721B", "Galaxy Z Flip4"),
+    # Galaxy A
+    ("SM-A566B", "Galaxy A56"), ("SM-A556B", "Galaxy A55"), ("SM-A546B", "Galaxy A54"),
+    ("SM-A536B", "Galaxy A53"), ("SM-A528B", "Galaxy A52s"), ("SM-A525F", "Galaxy A52"),
+    ("SM-A515F", "Galaxy A51"), ("SM-A505F", "Galaxy A50"),
+    ("SM-A366B", "Galaxy A36"), ("SM-A356B", "Galaxy A35"), ("SM-A346B", "Galaxy A34"),
+    ("SM-A336B", "Galaxy A33"), ("SM-A326B", "Galaxy A32"), ("SM-A325F", "Galaxy A32 4G"),
+    ("SM-A256B", "Galaxy A25"), ("SM-A245M", "Galaxy A24"), ("SM-A235F", "Galaxy A23"),
+    ("SM-A236B", "Galaxy A23 5G"), ("SM-A226B", "Galaxy A22 5G"), ("SM-A225F", "Galaxy A22"),
+    ("SM-A165M", "Galaxy A16"), ("SM-A155M", "Galaxy A15"), ("SM-A156B", "Galaxy A15 5G"),
+    ("SM-A146B", "Galaxy A14 5G"), ("SM-A145M", "Galaxy A14"), ("SM-A135M", "Galaxy A13"),
+    ("SM-A127M", "Galaxy A12 Nacho"), ("SM-A125F", "Galaxy A12"), ("SM-A115M", "Galaxy A11"),
+    ("SM-A057M", "Galaxy A05s"), ("SM-A055M", "Galaxy A05"), ("SM-A045M", "Galaxy A04"),
+    ("SM-A047M", "Galaxy A04s"), ("SM-A032M", "Galaxy A03 Core"), ("SM-A035M", "Galaxy A03"),
+    # Galaxy M / F
+    ("SM-M556B", "Galaxy M55"), ("SM-M346B", "Galaxy M34"), ("SM-M336B", "Galaxy M33"),
+    ("SM-M236B", "Galaxy M23"), ("SM-M215F", "Galaxy M21"), ("SM-M145M", "Galaxy M14"),
+    ("SM-M127F", "Galaxy M12"), ("SM-F415F", "Galaxy F41"),
+    # Galaxy Tab
+    ("SM-X710", "Galaxy Tab S9"), ("SM-X716B", "Galaxy Tab S9 5G"), ("SM-X810", "Galaxy Tab S9+"),
+    ("SM-X210", "Galaxy Tab A9+"), ("SM-X115", "Galaxy Tab A9 LTE"),
+    ("SM-T575", "Galaxy Tab Active3"), ("SM-P610", "Galaxy Tab S6 Lite"),
+    # Galaxy XCover
+    ("SM-G525F", "Galaxy XCover 5"), ("SM-G736B", "Galaxy XCover 6 Pro"),
+]
+
+# Codigos CSC (regiao) mais usados -> pais. A UI tambem aceita digitar outro.
+SAMSUNG_CSC = [
+    ("ZTO", "Brasil"), ("ZTA", "Brasil (Claro)"), ("ZVV", "Brasil (Vivo)"),
+    ("BVO", "Brasil (Oi)"), ("BTU", "Reino Unido / Global"), ("XAA", "EUA (desbloqueado)"),
+    ("XEF", "Franca"), ("XEO", "Polonia / Europa"), ("DBT", "Alemanha"),
+    ("EUX", "Europa (multi-CSC)"), ("EUY", "Europa (Balcas)"), ("ITV", "Italia"),
+    ("PHE", "Espanha"), ("XEH", "Hungria"), ("NEE", "Nordicos"), ("TPH", "Portugal"),
+    ("ARO", "Argentina"), ("CHO", "Chile"), ("COO", "Colombia"), ("UPO", "Peru"),
+    ("TCE", "Mexico (Telcel)"), ("TMM", "Mexico"), ("INS", "India"), ("INU", "India"),
+    ("TGY", "Hong Kong"), ("TEL", "Australia"), ("MID", "Oriente Medio"),
+    ("XSG", "Emirados Arabes"), ("KSA", "Arabia Saudita"), ("XFA", "Africa do Sul"),
+    ("SER", "Russia"), ("CAC", "Canada"), ("BRI", "Brasil (TIM)"), ("XME", "Malasia"),
+]
+
+
+def samsung_devices():
+    return [{"name": "%s  -  %s" % (name, code), "model": code} for code, name in SAMSUNG_MODELS]
+
+
 if __name__ == "__main__":
     import sys
     m, r = sys.argv[1], sys.argv[2]

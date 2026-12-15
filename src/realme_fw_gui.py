@@ -381,7 +381,8 @@ BRANDS = [
     {"id": "xiaomi", "label": "Xiaomi / Redmi / POCO", "ready": True,
      "devices": xiaomi_devices, "builds": xiaomi_get_builds},
     {"id": "samsung", "label": "Samsung Galaxy", "ready": True,
-     "builds": samsung_get_builds, "manual": True},
+     "devices": (samsung.samsung_devices if samsung else list),
+     "builds": samsung_get_builds, "region": True},
     {"id": "pixel", "label": "Google Pixel (em breve)", "ready": False},
     {"id": "motorola", "label": "Motorola (em breve)", "ready": False},
 ]
@@ -584,6 +585,10 @@ class App(tk.Tk):
         self.cbo_brand.current(0)
         self.cbo_brand.pack(side="left")
         self.cbo_brand.bind("<<ComboboxSelected>>", self._on_brand)
+        # combo de regiao (CSC) - aparece so para Samsung
+        self.lbl_region = ttk.Label(bar, text="  CSC", style="Head.TLabel")
+        self.cbo_region = ttk.Combobox(bar, width=22, values=[])
+        self.cbo_region.bind("<<ComboboxSelected>>", lambda e: self._on_model_select())
         ttk.Label(bar, text="   " + self.t("lang"), style="Head.TLabel").pack(side="left", padx=(8, 4))
         self.cbo_lang = ttk.Combobox(bar, state="readonly", width=6, values=["pt", "en", "es"])
         self.cbo_lang.set(self.lang)
@@ -636,6 +641,21 @@ class App(tk.Tk):
         self.b_cp = ttk.Button(row, text="⧉  " + self.t("copy"), style="Copy.TButton", command=self._copy)
         self.b_cp.pack(side="left")
 
+        # painel de progresso INLINE (sem popup) - fica oculto ate iniciar um download
+        self.dlp = ttk.Frame(lp, style="Card.TFrame")
+        self.dl_head = ttk.Frame(self.dlp, style="Card.TFrame"); self.dl_head.pack(fill="x", pady=(10, 2))
+        self.dl_title = tk.Label(self.dl_head, text="", bg=CARD, fg=TXT, font=("Segoe UI", 10, "bold"))
+        self.dl_title.pack(side="left")
+        self.dl_cancelbtn = ttk.Button(self.dl_head, text="Cancelar", style="Soft.TButton",
+                                       command=lambda: self._dl_flag.update(v=True))
+        self.dl_cancelbtn.pack(side="right")
+        self.dl_bar = ttk.Progressbar(self.dlp, mode="indeterminate", maximum=100)
+        self.dl_bar.pack(fill="x")
+        self.dl_info = tk.Label(self.dlp, text="", bg=CARD, fg=SUB, font=("Segoe UI", 9), anchor="w")
+        self.dl_info.pack(fill="x", pady=(2, 2))
+        self._dl_flag = {"v": False}
+        self._dl_busy = False
+
         self.status = tk.Label(self, text="", anchor="w", bg=CARD, fg=SUB, font=("Segoe UI", 9), padx=10, pady=4)
         self.status.pack(fill="x", side="bottom")
 
@@ -667,60 +687,28 @@ class App(tk.Tk):
 
     def _on_brand(self, e=None):
         self.brand = BRANDS[self.cbo_brand.current()]
+        # mostra o combo de regiao (CSC) so para marcas que precisam (Samsung)
+        if self.brand.get("region") and samsung is not None:
+            if not self.cbo_region.winfo_ismapped():
+                self.lbl_region.pack(side="left", after=self.cbo_brand)
+                self.cbo_region.pack(side="left", after=self.lbl_region)
+            if not self.cbo_region["values"]:
+                self.cbo_region["values"] = ["%s - %s" % (c, n) for c, n in samsung.SAMSUNG_CSC]
+                self.cbo_region.current(0)   # default Brasil (ZTO)
+        else:
+            self.lbl_region.pack_forget(); self.cbo_region.pack_forget()
         if not self.brand.get("ready"):
             self._set_status(self.t("soon"))
             self.lst.delete(0, "end"); self.vers.delete(0, "end"); self._set_cands([])
             return
-        if self.brand.get("manual"):
-            self._samsung_prompt()
+        if self.brand.get("region") and samsung is None:
+            self._set_status("Samsung indisponivel: falta pycryptodome na build.")
             return
         self._load_devices_async()
 
-    def _samsung_prompt(self):
-        if samsung is None:
-            self._set_status("Samsung indisponivel: falta pycryptodome na build.")
-            return
-        win = tk.Toplevel(self); win.title("Samsung Galaxy"); win.configure(bg=CARD)
-        win.geometry("460x330"); win.transient(self); win.resizable(False, False)
-        tk.Label(win, text="Firmware oficial Samsung (FUS)", bg=CARD, fg=TXT,
-                 font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=18, pady=(16, 2))
-        tk.Label(win, text="Informe o modelo e a regiao (CSC). O IMEI e opcional,\n"
-                 "mas firmwares recentes podem exigir um IMEI valido.",
-                 bg=CARD, fg=SUB, font=("Segoe UI", 9), justify="left").pack(anchor="w", padx=18)
-
-        def field(lbl, default="", hint=""):
-            tk.Label(win, text=lbl, bg=CARD, fg=SUB, font=("Segoe UI", 9)).pack(anchor="w", padx=18, pady=(10, 0))
-            e = ttk.Entry(win); e.pack(fill="x", padx=18)
-            if default:
-                e.insert(0, default)
-            if hint:
-                tk.Label(win, text=hint, bg=CARD, fg=MUTE, font=("Segoe UI", 8)).pack(anchor="w", padx=18)
-            return e
-        em = field("Modelo", "SM-", "ex.: SM-S918B, SM-A155M")
-        er = field("Regiao / CSC", "", "ex.: BTU, XAA, ZTO, EUX, DBT")
-        ei = field("IMEI (opcional)", "", "15 digitos do aparelho")
-
-        def go():
-            model = em.get().strip().upper()
-            region = er.get().strip().upper()
-            imei = re.sub(r"\D", "", ei.get())
-            if not model or not region:
-                self._set_status("Informe modelo e regiao."); return
-            win.destroy()
-            dev = {"name": "%s (%s)" % (model, region), "model": model, "region": region, "imei": imei}
-            self.devices = [dev]
-            self._filter()
-            self.lst.selection_clear(0, "end"); self.lst.selection_set(0)
-            self._set_status(self.t("reading", dev["name"]))
-            self._load_builds_async()
-        bf = ttk.Frame(win, style="Card.TFrame"); bf.pack(fill="x", padx=18, pady=18)
-        ttk.Button(bf, text="Buscar firmwares", style="Dl.TButton", command=go).pack(side="left")
-        ttk.Button(bf, text="Cancelar", style="Soft.TButton", command=win.destroy).pack(side="left", padx=8)
-        win.update_idletasks()
-        try:
-            win.grab_set()
-        except tk.TclError:
-            pass
+    def _samsung_region(self):
+        val = self.cbo_region.get().strip()
+        return (val.split(" - ")[0] if val else "").upper()
 
     # ---------- carregar aparelhos ----------
     def _load_devices_async(self):
@@ -755,6 +743,11 @@ class App(tk.Tk):
         term = self.q.get().strip().lower()
         self.filtered = [d for d in self.devices
                          if not term or term in d["name"].lower() or term in str(d.get("codename", d.get("slug", ""))).lower()]
+        # Samsung: permite usar um modelo digitado que nao esteja no catalogo
+        if self.brand.get("region") and not self.filtered:
+            tt = self.q.get().strip().upper()
+            if re.match(r"^SM-[A-Z0-9]{3,}", tt):
+                self.filtered = [{"name": "Usar: " + tt, "model": tt}]
         self.lst.delete(0, "end")
         for d in self.filtered[:400]:
             self.lst.insert("end", "  " + d["name"])
@@ -771,6 +764,11 @@ class App(tk.Tk):
         if not sel:
             return
         dev = self.filtered[sel[0]]
+        if self.brand.get("region"):
+            region = self._samsung_region()
+            if not region:
+                self._set_status("Selecione a regiao (CSC)."); return
+            dev = dict(dev); dev["region"] = region
         self._set_status(self.t("reading", dev["name"]))
         self.vers.delete(0, "end"); self._set_cands([])
         self._show_loader()
@@ -863,6 +861,46 @@ class App(tk.Tk):
             return
         webbrowser.open_new_tab(u); self._set_status("-> " + u)
 
+    # ---------- painel de progresso inline (sem popup) ----------
+    def _dl_begin(self, title):
+        if self._dl_busy:
+            self._set_status("Ja existe um download em andamento.")
+            return False
+        self._dl_busy = True
+        self._dl_flag["v"] = False
+        self.dl_title.config(text=title)
+        self.dl_info.config(text="conectando...")
+        self.dl_bar.config(mode="indeterminate"); self.dl_bar.start(12)
+        self.dlp.pack(fill="x", pady=(6, 0))
+        self.b_dl.config(state="disabled")
+        return True
+
+    def _dl_set(self, done, total, speed, phase=""):
+        def ui():
+            if not self._dl_busy:
+                return
+            if str(self.dl_bar["mode"]) != "determinate":
+                self.dl_bar.stop(); self.dl_bar.config(mode="determinate")
+            self.dl_bar.config(value=(done * 100.0 / total) if total else 0)
+            pre = (phase + ": ") if phase else ""
+            if total:
+                eta = (total - done) / speed if speed > 0 else 0
+                self.dl_info.config(text="%s%s / %s  -  %s/s  -  ETA %ds" % (
+                    pre, downloader.human(done), downloader.human(total),
+                    downloader.human(speed), int(eta)))
+            else:
+                self.dl_info.config(text="%s%s  -  %s/s" % (pre, downloader.human(done),
+                                                            downloader.human(speed)))
+        self.after(0, ui)
+
+    def _dl_end(self, msg=None):
+        self._dl_busy = False
+        self.dl_bar.stop()
+        self.dlp.pack_forget()
+        self.b_dl.config(state="normal")
+        if msg:
+            self._set_status(msg)
+
     def _download(self):
         u = self._cur()
         if not u:
@@ -878,143 +916,93 @@ class App(tk.Tk):
             filetypes=[("Firmware", "*.zip *.ozip *.ofp *.tar *.md5 *.*"), ("Todos", "*.*")])
         if not dest:
             return
-        self._dl_dialog(u, dest)
-
-    def _dl_dialog(self, url, dest):
-        win = tk.Toplevel(self)
-        win.title(self.t("download")); win.geometry("560x210"); win.configure(bg=CARD)
-        win.transient(self); win.resizable(False, False)
-        cancel = {"v": False}
-        win.protocol("WM_DELETE_WINDOW", lambda: cancel.update(v=True))
-        tk.Label(win, text=os.path.basename(dest), bg=CARD, fg=TXT,
-                 font=("Segoe UI", 11, "bold")).pack(anchor="w", padx=18, pady=(16, 2))
-        tk.Label(win, text=url, bg=CARD, fg=MUTE, font=("Segoe UI", 8)).pack(anchor="w", padx=18)
-        bar = ttk.Progressbar(win, mode="indeterminate", maximum=100)
-        bar.pack(fill="x", padx=18, pady=(14, 4)); bar.start(12)
-        info = tk.Label(win, text=self.t("connecting") if "connecting" in T.get(self.lang, {}) else "conectando...",
-                        bg=CARD, fg=SUB, font=("Segoe UI", 9))
-        info.pack(anchor="w", padx=18)
-        bf = ttk.Frame(win, style="Card.TFrame"); bf.pack(fill="x", padx=18, pady=14)
-        bcancel = ttk.Button(bf, text="Cancelar", style="Soft.TButton",
-                             command=lambda: cancel.update(v=True))
-        bcancel.pack(side="left")
+        if not self._dl_begin(os.path.basename(dest)):
+            return
 
         def prog(done, total, speed):
-            def ui():
-                if not win.winfo_exists():
-                    return
-                if total:
-                    if str(bar["mode"]) != "determinate":
-                        bar.stop(); bar.config(mode="determinate")
-                    bar.config(value=done * 100.0 / total)
-                    eta = (total - done) / speed if speed > 0 else 0
-                    info.config(text="%s / %s   -   %s/s   -   ETA %ds" % (
-                        downloader.human(done), downloader.human(total),
-                        downloader.human(speed), int(eta)))
-                else:
-                    info.config(text="%s   -   %s/s" % (downloader.human(done), downloader.human(speed)))
-            self.after(0, ui)
+            self._dl_set(done, total, speed)
 
         def work():
             try:
-                downloader.download(url, dest, progress=prog, cancel=lambda: cancel["v"])
+                downloader.download(u, dest, progress=prog, cancel=lambda: self._dl_flag["v"])
             except downloader.Cancelled:
-                self.after(0, lambda: (win.winfo_exists() and win.destroy(),
-                                       self._set_status("Download cancelado")))
+                self.after(0, lambda: self._dl_end("Download cancelado"))
                 return
             except downloader.HotlinkBlocked:
                 def hb():
-                    if win.winfo_exists():
-                        win.destroy()
+                    self._dl_end("CDN bloqueou o download direto")
                     if messagebox.askyesno("CDN bloqueado",
                             "Este servidor recusa download direto (protecao de link).\n"
                             "Abrir no navegador para baixar?"):
-                        webbrowser.open_new_tab(url)
+                        webbrowser.open_new_tab(u)
                 self.after(0, hb)
                 return
             except Exception as e:
                 msg = str(e)
-                self.after(0, lambda: (win.winfo_exists() and win.destroy(),
-                                       messagebox.showerror("Erro", "Falha no download:\n%s" % msg)))
+                self.after(0, lambda: self._dl_end("Falha: " + msg))
                 return
 
             def done_ui():
-                if win.winfo_exists():
-                    win.destroy()
-                self._set_status("Concluido: " + dest)
+                self._dl_end("Concluido: " + dest)
                 if messagebox.askyesno("Pronto", "Download concluido:\n%s\n\nAbrir a pasta?" % dest):
                     try:
                         os.startfile(os.path.dirname(dest))
                     except Exception:
                         pass
             self.after(0, done_ui)
-
         threading.Thread(target=work, daemon=True).start()
-        win.update_idletasks()
 
     def _samsung_download(self, model, region, imei, fw):
         out_dir = filedialog.askdirectory(title="Pasta para salvar o firmware Samsung")
         if not out_dir:
             return
-        win = tk.Toplevel(self)
-        win.title("Samsung - " + model); win.geometry("560x230"); win.configure(bg=CARD)
-        win.transient(self); win.resizable(False, False)
-        cancel = {"v": False}
-        win.protocol("WM_DELETE_WINDOW", lambda: cancel.update(v=True))
-        tk.Label(win, text="%s  (%s)" % (model, region), bg=CARD, fg=TXT,
-                 font=("Segoe UI", 11, "bold")).pack(anchor="w", padx=18, pady=(16, 2))
-        tk.Label(win, text=fw, bg=CARD, fg=MUTE, font=("Segoe UI", 8)).pack(anchor="w", padx=18)
-        bar = ttk.Progressbar(win, mode="indeterminate", maximum=100)
-        bar.pack(fill="x", padx=18, pady=(14, 4)); bar.start(12)
-        info = tk.Label(win, text="consultando servidor FUS...", bg=CARD, fg=SUB, font=("Segoe UI", 9))
-        info.pack(anchor="w", padx=18)
-        bf = ttk.Frame(win, style="Card.TFrame"); bf.pack(fill="x", padx=18, pady=14)
-        ttk.Button(bf, text="Cancelar", style="Soft.TButton",
-                   command=lambda: cancel.update(v=True)).pack(side="left")
+        if not self._dl_begin("Samsung %s (%s)" % (model, region)):
+            return
+        self.dl_info.config(text="consultando servidor FUS...")
 
         def prog(done, total, speed, phase):
-            label = "Baixando" if phase == "download" else "Descriptografando"
-            def ui():
-                if not win.winfo_exists():
-                    return
-                if str(bar["mode"]) != "determinate":
-                    bar.stop(); bar.config(mode="determinate")
-                bar.config(value=(done * 100.0 / total) if total else 0)
-                eta = (total - done) / speed if speed > 0 else 0
-                info.config(text="%s: %s / %s  -  %s/s  -  ETA %ds" % (
-                    label, downloader.human(done), downloader.human(total),
-                    downloader.human(speed), int(eta)))
-            self.after(0, ui)
+            self._dl_set(done, total, speed,
+                         "Baixando" if phase == "download" else "Descriptografando")
 
-        def work():
+        def work(imei_try):
             try:
                 path = samsung.download_decrypt(model, region, out_dir, fw=fw,
-                                                progress=prog, cancel=lambda: cancel["v"], imei=imei)
+                                                progress=prog, cancel=lambda: self._dl_flag["v"],
+                                                imei=imei_try)
             except samsung.Cancelled:
-                self.after(0, lambda: (win.winfo_exists() and win.destroy(),
-                                       self._set_status("Download cancelado")))
+                self.after(0, lambda: self._dl_end("Download cancelado"))
                 return
             except Exception as e:
                 msg = str(e)
-                self.after(0, lambda: (win.winfo_exists() and win.destroy(),
-                                       messagebox.showerror("Samsung (FUS)",
-                                           "Falhou:\n%s\n\nDica: firmwares recentes exigem um IMEI "
-                                           "valido do aparelho; confirme tambem modelo/regiao." % msg)))
+                # IMEI so e pedido quando necessario: 1a falha sem IMEI -> pergunta e repete
+                if not imei_try:
+                    self.after(0, lambda: self._samsung_ask_imei(model, work))
+                    return
+                self.after(0, lambda: self._dl_end("Samsung falhou: " + msg))
                 return
 
             def done_ui():
-                if win.winfo_exists():
-                    win.destroy()
-                self._set_status("Concluido: " + path)
+                self._dl_end("Concluido: " + path)
                 if messagebox.askyesno("Pronto", "Firmware pronto:\n%s\n\nAbrir a pasta?" % path):
                     try:
                         os.startfile(os.path.dirname(path))
                     except Exception:
                         pass
             self.after(0, done_ui)
+        threading.Thread(target=lambda: work(imei), daemon=True).start()
 
-        threading.Thread(target=work, daemon=True).start()
-        win.update_idletasks()
+    def _samsung_ask_imei(self, model, work):
+        from tkinter import simpledialog
+        self.dl_info.config(text="este firmware exige IMEI do aparelho...")
+        imei = simpledialog.askstring("IMEI necessario",
+            "Este firmware exige um IMEI valido do aparelho %s.\n"
+            "Digite os 15 digitos do IMEI:" % model, parent=self)
+        if not imei:
+            self._dl_end("Cancelado: IMEI necessario")
+            return
+        imei = re.sub(r"\D", "", imei)
+        self.dl_info.config(text="consultando com IMEI...")
+        threading.Thread(target=lambda: work(imei), daemon=True).start()
 
     # ---------- update do app ----------
     def _check_update(self, manual=False):

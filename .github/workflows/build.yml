@@ -34,8 +34,8 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Instalar PyInstaller
-        run: python -m pip install --upgrade pip pyinstaller
+      - name: Instalar PyInstaller e dependencias
+        run: python -m pip install --upgrade pip pyinstaller pycryptodome
 
       - name: Injetar versao no updater
         shell: pwsh
@@ -44,7 +44,7 @@ jobs:
           (Get-Content src/updater.py) -replace 'APP_VERSION = "[^"]*"', "APP_VERSION = `"$v`"" | Set-Content src/updater.py -Encoding utf8
 
       - name: Build do executavel
-        run: pyinstaller --onefile --noconsole --name DownloadFirm --paths src src/realme_fw_gui.py
+        run: pyinstaller --onefile --noconsole --name DownloadFirm --paths src --collect-all Crypto src/realme_fw_gui.py
 
       - name: SHA-256
         id: hash

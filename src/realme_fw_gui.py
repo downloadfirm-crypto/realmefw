@@ -10,6 +10,10 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 import updater
 import downloader
+try:
+    import samsung
+except Exception:
+    samsung = None
 
 UA = "DownloadFirm/1.0 (+firmware link resolver; single-user)"
 OUR_REPO = "https://raw.githubusercontent.com/downloadfirm-crypto/realmefw/main/"
@@ -344,13 +348,40 @@ def realme_get_builds(dev):
     return builds, info
 
 
+# ============================ Samsung (FUS) ============================
+def samsung_get_builds(dev):
+    """dev traz model, region, imei. Lista a versao mais recente + upgrades.
+    O download/descriptografia acontece no fluxo FUS (prefixo SAMSUNG| no link)."""
+    if samsung is None:
+        raise RuntimeError("modulo samsung indisponivel (falta pycryptodome)")
+    model, region, imei = dev["model"], dev["region"], dev.get("imei", "")
+    latest, others = samsung.get_latest(model, region)
+    builds = []
+    seen = set()
+    for i, fw in enumerate([latest] + others):
+        if fw in seen:
+            continue
+        seen.add(fw)
+        pda = fw.split("/")[0]
+        tag = "SAMSUNG|%s|%s|%s|%s" % (model, region, imei, fw)
+        det = ("Modelo: %s\nRegiao: %s\nVersao (PDA/CSC/MODEM): %s\n\n"
+               "FIRMWARE OFICIAL SAMSUNG (FUS). O download e a descriptografia "
+               "(.enc4 -> .zip) acontecem dentro do app.\n"
+               "Obs.: firmwares recentes exigem um IMEI valido do aparelho." % (model, region, fw))
+        builds.append({"version": pda, "type": "latest" if i == 0 else "upgrade",
+                       "file": "", "url": tag, "cands": [tag], "exact": True,
+                       "verified": True, "detail": det})
+    return builds, {"model": model, "region": region}
+
+
 # ============================ Marcas ============================
 BRANDS = [
     {"id": "realme", "label": "Realme / Oppo / OnePlus", "ready": True,
      "devices": realme_devices, "builds": realme_get_builds},
     {"id": "xiaomi", "label": "Xiaomi / Redmi / POCO", "ready": True,
      "devices": xiaomi_devices, "builds": xiaomi_get_builds},
-    {"id": "samsung", "label": "Samsung (em breve)", "ready": False},
+    {"id": "samsung", "label": "Samsung Galaxy", "ready": True,
+     "builds": samsung_get_builds, "manual": True},
     {"id": "pixel", "label": "Google Pixel (em breve)", "ready": False},
     {"id": "motorola", "label": "Motorola (em breve)", "ready": False},
 ]
@@ -640,7 +671,56 @@ class App(tk.Tk):
             self._set_status(self.t("soon"))
             self.lst.delete(0, "end"); self.vers.delete(0, "end"); self._set_cands([])
             return
+        if self.brand.get("manual"):
+            self._samsung_prompt()
+            return
         self._load_devices_async()
+
+    def _samsung_prompt(self):
+        if samsung is None:
+            self._set_status("Samsung indisponivel: falta pycryptodome na build.")
+            return
+        win = tk.Toplevel(self); win.title("Samsung Galaxy"); win.configure(bg=CARD)
+        win.geometry("460x330"); win.transient(self); win.resizable(False, False)
+        tk.Label(win, text="Firmware oficial Samsung (FUS)", bg=CARD, fg=TXT,
+                 font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=18, pady=(16, 2))
+        tk.Label(win, text="Informe o modelo e a regiao (CSC). O IMEI e opcional,\n"
+                 "mas firmwares recentes podem exigir um IMEI valido.",
+                 bg=CARD, fg=SUB, font=("Segoe UI", 9), justify="left").pack(anchor="w", padx=18)
+
+        def field(lbl, default="", hint=""):
+            tk.Label(win, text=lbl, bg=CARD, fg=SUB, font=("Segoe UI", 9)).pack(anchor="w", padx=18, pady=(10, 0))
+            e = ttk.Entry(win); e.pack(fill="x", padx=18)
+            if default:
+                e.insert(0, default)
+            if hint:
+                tk.Label(win, text=hint, bg=CARD, fg=MUTE, font=("Segoe UI", 8)).pack(anchor="w", padx=18)
+            return e
+        em = field("Modelo", "SM-", "ex.: SM-S918B, SM-A155M")
+        er = field("Regiao / CSC", "", "ex.: BTU, XAA, ZTO, EUX, DBT")
+        ei = field("IMEI (opcional)", "", "15 digitos do aparelho")
+
+        def go():
+            model = em.get().strip().upper()
+            region = er.get().strip().upper()
+            imei = re.sub(r"\D", "", ei.get())
+            if not model or not region:
+                self._set_status("Informe modelo e regiao."); return
+            win.destroy()
+            dev = {"name": "%s (%s)" % (model, region), "model": model, "region": region, "imei": imei}
+            self.devices = [dev]
+            self._filter()
+            self.lst.selection_clear(0, "end"); self.lst.selection_set(0)
+            self._set_status(self.t("reading", dev["name"]))
+            self._load_builds_async()
+        bf = ttk.Frame(win, style="Card.TFrame"); bf.pack(fill="x", padx=18, pady=18)
+        ttk.Button(bf, text="Buscar firmwares", style="Dl.TButton", command=go).pack(side="left")
+        ttk.Button(bf, text="Cancelar", style="Soft.TButton", command=win.destroy).pack(side="left", padx=8)
+        win.update_idletasks()
+        try:
+            win.grab_set()
+        except tk.TclError:
+            pass
 
     # ---------- carregar aparelhos ----------
     def _load_devices_async(self):
@@ -753,7 +833,11 @@ class App(tk.Tk):
         self._sync_link()
 
     def _sync_link(self):
-        self.link.delete(0, "end"); self.link.insert(0, self._cur())
+        u = self._cur()
+        if u.startswith("SAMSUNG|"):
+            p = u.split("|")
+            u = "Samsung %s / %s / %s" % (p[1], p[2], p[4])
+        self.link.delete(0, "end"); self.link.insert(0, u)
 
     def _cur(self):
         s = self.cand.curselection()
@@ -763,17 +847,29 @@ class App(tk.Tk):
 
     def _copy(self):
         u = self._cur()
-        if u:
-            self.clipboard_clear(); self.clipboard_append(u); self._set_status("Link: " + u)
+        if not u:
+            return
+        if u.startswith("SAMSUNG|"):
+            p = u.split("|"); u = "%s %s %s" % (p[1], p[2], p[4])
+        self.clipboard_clear(); self.clipboard_append(u); self._set_status("Copiado: " + u)
 
     def _open(self):
         u = self._cur()
-        if u:
-            webbrowser.open_new_tab(u); self._set_status("-> " + u)
+        if not u:
+            return
+        if u.startswith("SAMSUNG|"):
+            messagebox.showinfo("Samsung", "Firmware Samsung e baixado pelo proprio app "
+                                "(botao Baixar). Nao ha URL direta para o navegador.")
+            return
+        webbrowser.open_new_tab(u); self._set_status("-> " + u)
 
     def _download(self):
         u = self._cur()
         if not u:
+            return
+        if u.startswith("SAMSUNG|"):
+            _, model, region, imei, fw = u.split("|", 4)
+            self._samsung_download(model, region, imei, fw)
             return
         name = u.split("?")[0].rstrip("/").split("/")[-1] or "firmware.zip"
         dest = filedialog.asksaveasfilename(
@@ -849,6 +945,70 @@ class App(tk.Tk):
                 if messagebox.askyesno("Pronto", "Download concluido:\n%s\n\nAbrir a pasta?" % dest):
                     try:
                         os.startfile(os.path.dirname(dest))
+                    except Exception:
+                        pass
+            self.after(0, done_ui)
+
+        threading.Thread(target=work, daemon=True).start()
+        win.update_idletasks()
+
+    def _samsung_download(self, model, region, imei, fw):
+        out_dir = filedialog.askdirectory(title="Pasta para salvar o firmware Samsung")
+        if not out_dir:
+            return
+        win = tk.Toplevel(self)
+        win.title("Samsung - " + model); win.geometry("560x230"); win.configure(bg=CARD)
+        win.transient(self); win.resizable(False, False)
+        cancel = {"v": False}
+        win.protocol("WM_DELETE_WINDOW", lambda: cancel.update(v=True))
+        tk.Label(win, text="%s  (%s)" % (model, region), bg=CARD, fg=TXT,
+                 font=("Segoe UI", 11, "bold")).pack(anchor="w", padx=18, pady=(16, 2))
+        tk.Label(win, text=fw, bg=CARD, fg=MUTE, font=("Segoe UI", 8)).pack(anchor="w", padx=18)
+        bar = ttk.Progressbar(win, mode="indeterminate", maximum=100)
+        bar.pack(fill="x", padx=18, pady=(14, 4)); bar.start(12)
+        info = tk.Label(win, text="consultando servidor FUS...", bg=CARD, fg=SUB, font=("Segoe UI", 9))
+        info.pack(anchor="w", padx=18)
+        bf = ttk.Frame(win, style="Card.TFrame"); bf.pack(fill="x", padx=18, pady=14)
+        ttk.Button(bf, text="Cancelar", style="Soft.TButton",
+                   command=lambda: cancel.update(v=True)).pack(side="left")
+
+        def prog(done, total, speed, phase):
+            label = "Baixando" if phase == "download" else "Descriptografando"
+            def ui():
+                if not win.winfo_exists():
+                    return
+                if str(bar["mode"]) != "determinate":
+                    bar.stop(); bar.config(mode="determinate")
+                bar.config(value=(done * 100.0 / total) if total else 0)
+                eta = (total - done) / speed if speed > 0 else 0
+                info.config(text="%s: %s / %s  -  %s/s  -  ETA %ds" % (
+                    label, downloader.human(done), downloader.human(total),
+                    downloader.human(speed), int(eta)))
+            self.after(0, ui)
+
+        def work():
+            try:
+                path = samsung.download_decrypt(model, region, out_dir, fw=fw,
+                                                progress=prog, cancel=lambda: cancel["v"], imei=imei)
+            except samsung.Cancelled:
+                self.after(0, lambda: (win.winfo_exists() and win.destroy(),
+                                       self._set_status("Download cancelado")))
+                return
+            except Exception as e:
+                msg = str(e)
+                self.after(0, lambda: (win.winfo_exists() and win.destroy(),
+                                       messagebox.showerror("Samsung (FUS)",
+                                           "Falhou:\n%s\n\nDica: firmwares recentes exigem um IMEI "
+                                           "valido do aparelho; confirme tambem modelo/regiao." % msg)))
+                return
+
+            def done_ui():
+                if win.winfo_exists():
+                    win.destroy()
+                self._set_status("Concluido: " + path)
+                if messagebox.askyesno("Pronto", "Firmware pronto:\n%s\n\nAbrir a pasta?" % path):
+                    try:
+                        os.startfile(os.path.dirname(path))
                     except Exception:
                         pass
             self.after(0, done_ui)

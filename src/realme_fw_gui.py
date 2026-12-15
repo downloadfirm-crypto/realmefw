@@ -645,20 +645,10 @@ class App(tk.Tk):
         self.b_cp = ttk.Button(row, text="⧉  " + self.t("copy"), style="Copy.TButton", command=self._copy)
         self.b_cp.pack(side="left")
 
-        # painel de progresso INLINE (sem popup) - fica oculto ate iniciar um download
-        self.dlp = ttk.Frame(lp, style="Card.TFrame")
-        self.dl_head = ttk.Frame(self.dlp, style="Card.TFrame"); self.dl_head.pack(fill="x", pady=(10, 2))
-        self.dl_title = tk.Label(self.dl_head, text="", bg=CARD, fg=TXT, font=("Segoe UI", 10, "bold"))
-        self.dl_title.pack(side="left")
-        self.dl_cancelbtn = ttk.Button(self.dl_head, text="Cancelar", style="Soft.TButton",
-                                       command=lambda: self._dl_flag.update(v=True))
-        self.dl_cancelbtn.pack(side="right")
-        self.dl_bar = ttk.Progressbar(self.dlp, mode="indeterminate", maximum=100)
-        self.dl_bar.pack(fill="x")
-        self.dl_info = tk.Label(self.dlp, text="", bg=CARD, fg=SUB, font=("Segoe UI", 9), anchor="w")
-        self.dl_info.pack(fill="x", pady=(2, 2))
+        # estado do download (a UI do progresso e um overlay animado - ver _dl_begin)
         self._dl_flag = {"v": False}
         self._dl_busy = False
+        self._dl_ov = None
 
         self.status = tk.Label(self, text="", anchor="w", bg=CARD, fg=SUB, font=("Segoe UI", 9), padx=10, pady=4)
         self.status.pack(fill="x", side="bottom")
@@ -865,23 +855,40 @@ class App(tk.Tk):
             return
         webbrowser.open_new_tab(u); self._set_status("-> " + u)
 
-    # ---------- painel de progresso inline (sem popup) ----------
+    # ---------- overlay de progresso do download (cobre a tela, animado) ----------
     def _dl_begin(self, title):
         if self._dl_busy:
             self._set_status("Ja existe um download em andamento.")
             return False
         self._dl_busy = True
         self._dl_flag["v"] = False
-        self.dl_title.config(text=title)
-        self.dl_info.config(text="conectando...")
-        self.dl_bar.config(mode="indeterminate"); self.dl_bar.start(12)
-        self.dlp.pack(fill="x", pady=(6, 0))
-        self.b_dl.config(state="disabled")
+        ov = tk.Frame(self, bg=CARD); ov.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self._dl_ov = ov
+        card = tk.Frame(ov, bg=GLASS, highlightbackground=ACC_DL, highlightthickness=2)
+        card.place(relx=0.5, rely=0.5, anchor="center", width=560, height=440)
+        self._cv = tk.Canvas(card, width=140, height=140, bg=GLASS, highlightthickness=0)
+        self._cv.pack(pady=(22, 2))
+        self._anim_scale = 0.70
+        tk.Label(card, text="⬇  " + title, bg=GLASS, fg=TXT,
+                 font=("Segoe UI", 14, "bold"), wraplength=500, justify="center").pack()
+        self._dl_phrase = tk.Label(card, text="", bg=GLASS, fg="#ffd98a",
+                                   font=("Segoe UI", 10, "italic"), wraplength=480, justify="center")
+        self._dl_phrase.pack(pady=(8, 2))
+        self.dl_bar = ttk.Progressbar(card, mode="indeterminate", maximum=100)
+        self.dl_bar.pack(fill="x", padx=48, pady=(14, 4)); self.dl_bar.start(12)
+        self.dl_info = tk.Label(card, text="conectando...", bg=GLASS, fg=SUB, font=("Segoe UI", 10))
+        self.dl_info.pack()
+        ttk.Button(card, text="Cancelar", style="Soft.TButton",
+                   command=lambda: self._dl_flag.update(v=True)).pack(pady=(16, 0))
+        # animacao + frases (reusa o motor do loader)
+        self._phrase_label = self._dl_phrase
+        self._loading = True; self._angle = 0; self._scan = 0; self._scandir = 1
+        self._next_phrase(); self._animate()
         return True
 
     def _dl_set(self, done, total, speed, phase=""):
         def ui():
-            if not self._dl_busy:
+            if not self._dl_busy or not getattr(self, "dl_bar", None):
                 return
             if str(self.dl_bar["mode"]) != "determinate":
                 self.dl_bar.stop(); self.dl_bar.config(mode="determinate")
@@ -899,15 +906,27 @@ class App(tk.Tk):
 
     def _dl_end(self, msg=None):
         self._dl_busy = False
-        self.dl_bar.stop()
-        self.dlp.pack_forget()
-        self.b_dl.config(state="normal")
+        self._loading = False
+        job = getattr(self, "_phrase_job", None)
+        if job:
+            try:
+                self.after_cancel(job)
+            except Exception:
+                pass
+        self._cv = None
+        if getattr(self, "_dl_ov", None):
+            try:
+                self._dl_ov.destroy()
+            except Exception:
+                pass
+            self._dl_ov = None
         if msg:
             self._set_status(msg)
 
     def _download(self):
         u = self._cur()
         if not u:
+            self._set_status("Selecione uma versao com link para baixar.")
             return
         if u.startswith("SAMSUNG|"):
             _, model, region, imei, fw = u.split("|", 4)
@@ -1207,25 +1226,35 @@ class App(tk.Tk):
                                  wraplength=480, justify="center")
         self._lphrase.pack(pady=(12, 0))
         tk.Label(card, text=self.t("loader_sub"), bg=GLASS, fg=MUTE, font=("Segoe UI", 9)).pack(pady=(16, 0))
+        self._phrase_label = self._lphrase
+        self._anim_scale = 1.0
         self._loading = True; self._loader_t0 = time.time(); self._angle = 0; self._scan = 0; self._scandir = 1
         self._next_phrase(); self._animate()
 
     def _animate(self):
         if not getattr(self, "_loading", False) or not getattr(self, "_cv", None):
             return
-        c = self._cv; c.delete("all"); cx, cy = 95, 95
-        c.create_rectangle(cx - 30, cy - 52, cx + 30, cy + 52, outline="#8a7bff", width=3, fill="#201d44")
-        c.create_rectangle(cx - 24, cy - 42, cx + 24, cy + 40, outline="#4b86e0", width=1, fill="#14122f")
-        c.create_oval(cx - 4, cy + 44, cx + 4, cy + 50, outline="#8a7bff")
-        y = (cy - 42) + (self._scan / 100.0) * 82
-        c.create_line(cx - 24, y, cx + 24, y, fill="#49e3a5", width=2)
+        c = self._cv; c.delete("all")
+        try:
+            w = int(c["width"]); h = int(c["height"])
+        except Exception:
+            w = h = 190
+        cx, cy = w / 2.0, h / 2.0
+        s = getattr(self, "_anim_scale", 1.0)
+        c.create_rectangle(cx - 30 * s, cy - 52 * s, cx + 30 * s, cy + 52 * s,
+                           outline="#8a7bff", width=3, fill="#201d44")
+        c.create_rectangle(cx - 24 * s, cy - 42 * s, cx + 24 * s, cy + 40 * s,
+                           outline="#4b86e0", width=1, fill="#14122f")
+        c.create_oval(cx - 4 * s, cy + 44 * s, cx + 4 * s, cy + 50 * s, outline="#8a7bff")
+        y = (cy - 42 * s) + (self._scan / 100.0) * 82 * s
+        c.create_line(cx - 24 * s, y, cx + 24 * s, y, fill="#49e3a5", width=2)
         self._scan += self._scandir * 5
         if self._scan >= 100 or self._scan <= 0:
             self._scandir *= -1; self._scan = max(0, min(100, self._scan))
         for k in range(14):
             ang = self._angle + k * (360 / 14)
-            x1 = cx + 62 * math.cos(math.radians(ang)); y1 = cy + 62 * math.sin(math.radians(ang))
-            x2 = cx + 76 * math.cos(math.radians(ang)); y2 = cy + 76 * math.sin(math.radians(ang))
+            x1 = cx + 62 * s * math.cos(math.radians(ang)); y1 = cy + 62 * s * math.sin(math.radians(ang))
+            x2 = cx + 76 * s * math.cos(math.radians(ang)); y2 = cy + 76 * s * math.sin(math.radians(ang))
             tt = k / 14.0
             col = _hex((int(75 + 110 * tt), int(90 - 40 * tt), int(230 - 100 * tt)))
             c.create_line(x1, y1, x2, y2, fill=col, width=4, capstyle="round")
@@ -1235,8 +1264,10 @@ class App(tk.Tk):
     def _next_phrase(self):
         if not getattr(self, "_loading", False):
             return
-        ph = PHRASES.get(self.lang, PHRASES["en"])
-        self._lphrase.config(text='%s  "%s"' % (random.choice(ICONS), random.choice(ph)))
+        lbl = getattr(self, "_phrase_label", None)
+        if lbl is not None:
+            ph = PHRASES.get(self.lang, PHRASES["en"])
+            lbl.config(text='%s  "%s"' % (random.choice(ICONS), random.choice(ph)))
         self._phrase_job = self.after(2600, self._next_phrase)
 
     def _hide_loader(self):

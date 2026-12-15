@@ -1,0 +1,69 @@
+RealmeFW - Resolvedor de firmwares Realme (link oficial da fabricante)
+======================================================================
+
+O QUE FAZ
+---------
+Descobre, por aparelho, a firmware GRAVAVEL via PC (tipo "EDL Mode" /
+export, chipset SPD ou Qualcomm) e entrega o LINK OFICIAL da Realme
+(rms01.realme.net). Voce abre o link no SEU navegador e baixa - igual a
+clicar no botao "Download" do site. Nao usa site pago.
+
+POR QUE ASSIM (e nao um download 100% automatico)
+-------------------------------------------------
+O servidor oficial da Realme bloqueia download programatico direto
+(protecao anti-hotlink: responde 403 para robos). A ferramenta NAO
+tenta se passar por navegador para furar isso. Ela so RESOLVE o link e
+abre no seu navegador - voce, usuario legitimo, faz o download. Esse era
+justamente o seu pedido: gerar o link e disponibilizar para a copia.
+
+NOVIDADE: LISTA AUTOMATICA DE VERSOES
+-------------------------------------
+Ao escolher o modelo, o programa junta 3 fontes e lista cada versao:
+  [oficial OK] = link OFICIAL VERIFICADO (catalogo real de links da Realme,
+                 171 modelos). Pode baixar direto. <== use estes.
+  [oficial]    = link oficial exato da build mais recente (realmefirmware).
+  [tentativa]  = link reconstruido do nome (NAO verificado); teste no
+                 navegador. AccessDenied/404 = a build nao esta publica no
+                 CDN oficial (geralmente so em repositorio pago).
+  [sem link]   = nome com data curta; sem como reconstruir a URL oficial.
+Nada de IA: e leitura direta de catalogos/listagens publicas + os links
+oficiais reais da Realme. Build que nao aparece como [oficial OK] e nem
+baixa pelos candidatos simplesmente nao esta publica de graca.
+
+COMO USAR
+---------
+- Duplo clique em  RealmeFW.bat   (abre o menu)
+  1) Procurar aparelho  -> digita "c63", escolhe o modelo, mostra a
+     versao disponivel e o link oficial. Opcoes:
+       [A] abrir no navegador (voce baixa)
+       [C] mostrar o link para copiar
+       [D] tentar baixar aqui (pode dar 403 -> use o navegador)
+  2) Modo manual -> cole um nome de pacote OU o nome de um arquivo de
+     repositorio (ex.: Realme_C63_RMX3939_EX_15_C.13_25111716551900_...
+     _SPD.zip) e ele monta a(s) URL(s) oficial(is) candidata(s) para
+     voce testar no navegador.
+  3) Atualizar catalogo -> re-baixa a lista de modelos.
+
+Pela linha de comando:
+  python realme_fw.py update
+  python realme_fw.py search c63
+  python realme_fw.py resolve "<nome do pacote ou arquivo>.zip"
+
+LIMITES HONESTOS
+----------------
+- A fonte de catalogo (realmefirmware.com) normalmente lista apenas a
+  build MAIS RECENTE por aparelho. Para uma build especifica mais antiga,
+  use o Modo manual (precisa do nome do pacote/arquivo com codename,
+  versao e timestamp).
+- O Modo manual CONSTROI a URL oficial provavel; se a build existir no
+  servidor da Realme, baixa. Se o navegador der 404/403, aquela build
+  pode nao estar publica de graca (ficando so em repositorios pagos).
+- Depois de baixar: a firmware "EX/export" tipo SPD se grava com o
+  SPD Flash Tool (Unisoc); tipo Qualcomm, com o QFIL/Realme flash tool.
+
+ARQUIVOS
+--------
+  realme_fw.py   - o programa (Python 3, so biblioteca padrao)
+  RealmeFW.bat   - atalho de duplo clique
+  catalog.json   - catalogo de modelos (gerado/atualizado pela opcao 3)
+  LEIAME.txt     - este arquivo

@@ -992,17 +992,44 @@ class App(tk.Tk):
         threading.Thread(target=lambda: work(imei), daemon=True).start()
 
     def _samsung_ask_imei(self, model, work):
-        from tkinter import simpledialog
-        self.dl_info.config(text="este firmware exige IMEI do aparelho...")
-        imei = simpledialog.askstring("IMEI necessario",
-            "Este firmware exige um IMEI valido do aparelho %s.\n"
-            "Digite os 15 digitos do IMEI:" % model, parent=self)
-        if not imei:
-            self._dl_end("Cancelado: IMEI necessario")
+        # overlay que cobre a tela: so a mensagem, o campo de IMEI e cancelar.
+        # Ao digitar os 15 digitos, prossegue automaticamente.
+        if getattr(self, "_imei_ov", None):
             return
-        imei = re.sub(r"\D", "", imei)
-        self.dl_info.config(text="consultando com IMEI...")
-        threading.Thread(target=lambda: work(imei), daemon=True).start()
+        ov = tk.Frame(self, bg=CARD); ov.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self._imei_ov = ov
+        card = tk.Frame(ov, bg=GLASS, highlightbackground=ACC_DL, highlightthickness=2)
+        card.place(relx=0.5, rely=0.5, anchor="center", width=560, height=320)
+        tk.Label(card, text="\U0001F4F1  IMEI necessario", bg=GLASS, fg=TXT,
+                 font=("Segoe UI", 17, "bold")).pack(pady=(30, 6))
+        tk.Label(card, text="Para o modelo %s e preciso o numero de IMEI\npara continuar o download."
+                 % model, bg=GLASS, fg="#ffd98a", font=("Segoe UI", 11), justify="center").pack()
+        ent = ttk.Entry(card, font=("Consolas", 16), justify="center")
+        ent.pack(fill="x", padx=60, pady=(24, 6)); ent.focus_set()
+        hint = tk.Label(card, text="digite os 15 digitos do IMEI", bg=GLASS, fg=MUTE,
+                        font=("Segoe UI", 9)); hint.pack()
+
+        def close():
+            try:
+                ov.destroy()
+            except Exception:
+                pass
+            self._imei_ov = None
+
+        def proceed():
+            digits = re.sub(r"\D", "", ent.get())
+            if len(digits) >= 15:
+                imei = digits[:15]
+                close()
+                self.dl_info.config(text="consultando com IMEI...")
+                threading.Thread(target=lambda: work(imei), daemon=True).start()
+            else:
+                hint.config(text="%d/15 digitos" % len(digits))
+        ent.bind("<KeyRelease>", lambda e: proceed())
+        ent.bind("<Return>", lambda e: proceed())
+        ttk.Button(card, text="Cancelar", style="Soft.TButton",
+                   command=lambda: (close(), self._dl_end("Cancelado: IMEI necessario"))
+                   ).pack(pady=(22, 0))
 
     # ---------- update do app ----------
     def _check_update(self, manual=False):

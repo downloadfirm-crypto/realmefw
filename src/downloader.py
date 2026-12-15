@@ -19,10 +19,10 @@ import urllib.error
 
 UA = "DownloadFirm/1.0 (+https://github.com/downloadfirm-crypto/realmefw)"
 CHUNK = 256 * 1024          # 256 KiB por leitura
-TIMEOUT = 30
+TIMEOUT = 20
 MAX_CONN = 4                # conexoes paralelas maximas (gentil com CDNs)
-RETRIES = 10                # tentativas de reconexao por conexao
-BACKOFF = 1.5               # segundos base entre tentativas (cresce ate 12s)
+RETRIES = 6                 # tentativas de reconexao por conexao (falha rapido)
+BACKOFF = 1.5               # segundos base entre tentativas (cresce ate 8s)
 ZERO_BAIL = 3               # se nao receber NENHUM byte apos N quedas -> hotlink
 
 # arquivo de log (o app pode trocar via set_log_file)
@@ -173,7 +173,7 @@ def _fetch_range(url, part, first, last, ranges, on_bytes, cancel, note=None):
             note("reconectando (tentativa %d)..." % attempt)
         if attempt >= RETRIES:
             raise SizeMismatch("falha ao completar %s apos %d tentativas" % (os.path.basename(part), RETRIES))
-        time.sleep(min(BACKOFF * attempt, 12.0))
+        time.sleep(min(BACKOFF * attempt, 8.0))
 
 
 def download(url, dest, progress=None, cancel=None, connections=MAX_CONN, note=None):

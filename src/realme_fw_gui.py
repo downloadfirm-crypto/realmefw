@@ -19,7 +19,7 @@ except Exception:
 # ---- tabela de erros: codigo -> (titulo curto, explicacao basica) ----
 ERROR_TABLE = {
     "E100": ("CDN bloqueou o download", "O servidor recusa download direto. Baixe pelo navegador."),
-    "E101": ("Arquivo incompleto", "Terminou fora do tamanho esperado. Clique em Baixar de novo para retomar."),
+    "E101": ("Arquivo incompleto", "Terminou fora do tamanho esperado. Retome (Baixar de novo) ou use o navegador."),
     "E102": ("Falha de rede", "Nao foi possivel completar a conexao. Verifique a internet."),
     "E110": ("Sem link", "A versao selecionada nao tem link para baixar."),
     "E200": ("Falha na Samsung (FUS)", "Nao foi possivel falar com o servidor da Samsung."),
@@ -1015,7 +1015,9 @@ class App(tk.Tk):
                 return
             except downloader.SizeMismatch as e:
                 det = "%s | %s" % (u, e)
-                self.after(0, lambda: (self._dl_end(), self._error("E101", det)))
+                self.after(0, lambda: (self._dl_end(),
+                    self._error("E101", det, action_label="Abrir no navegador",
+                                action=lambda: webbrowser.open_new_tab(u))))
                 return
             except Exception as e:
                 det = "%s | %s" % (u, e)

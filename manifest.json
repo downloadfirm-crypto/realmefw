@@ -1,8 +1,8 @@
 {
-  "version": "0.9.6-beta",
+  "version": "0.9.7-beta",
   "filename": "DownloadFirm.exe",
   "type": "replace",
-  "url": "https://github.com/downloadfirm-crypto/realmefw/releases/download/v0.9.6-beta/DownloadFirm.exe",
-  "sha256": "50b0e34bf5bcc50244582f2b30f227d005be63367fca34aca79dad0f39b5b5dc",
-  "notes": "Atualizacao v0.9.6-beta"
+  "url": "https://github.com/downloadfirm-crypto/realmefw/releases/download/v0.9.7-beta/DownloadFirm.exe",
+  "sha256": "f3a1a04006e4eb56a9e2ec6e856dd2fe57eee287d192624dd98f8b2a74c30903",
+  "notes": "Atualizacao v0.9.7-beta"
 }

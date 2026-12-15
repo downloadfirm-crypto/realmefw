@@ -518,6 +518,10 @@ class App(tk.Tk):
         self.builds = []
         self._win = None
         self._load_job = None
+        try:
+            downloader.set_log_file(os.path.join(appdir(), "logs", "downloads.log"))
+        except Exception:
+            pass
         self._style()
         self._build()
         self.after(80, self._load_devices_async)
@@ -936,6 +940,17 @@ class App(tk.Tk):
                             "Abrir no navegador para baixar?"):
                         webbrowser.open_new_tab(u)
                 self.after(0, hb)
+                return
+            except downloader.SizeMismatch as e:
+                msg = str(e)
+                def sz():
+                    self._dl_end("Tamanho incorreto: " + msg)
+                    messagebox.showerror("Download incompleto",
+                        "O arquivo terminou fora do tamanho esperado:\n%s\n\n"
+                        "O download parcial foi mantido (.part) para retomar: clique "
+                        "em Baixar de novo no mesmo local para continuar.\n\nLog:\n%s"
+                        % (msg, downloader.LOG_FILE))
+                self.after(0, sz)
                 return
             except Exception as e:
                 msg = str(e)

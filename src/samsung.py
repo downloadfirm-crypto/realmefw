@@ -240,29 +240,66 @@ def download_decrypt(model, region, out_dir, fw=None, progress=None, cancel=None
     client.makereq("NF_DownloadBinaryInitForMass.do", _init_xml(info["filename"], client.nonce))
 
     enc_path = os.path.join(out_dir, info["filename"])
-    start = os.path.getsize(enc_path) if os.path.exists(enc_path) else 0
     total = info["size"]
-    if start < total:
-        r = client.open_download(info["path"] + info["filename"], start)
-        t0 = time.time()
-        done = start
-        with open(enc_path, "ab" if start else "wb") as f:
-            while True:
-                if cancel and cancel():
-                    raise Cancelled()
-                buf = r.read(0x10000)
-                if not buf:
-                    break
-                f.write(buf)
-                done += len(buf)
-                if progress:
-                    sp = done / max(time.time() - t0, 1e-6)
-                    progress(done, total, sp, "download")
+    file_arg = info["path"] + info["filename"]
+    # baixa com reconexao/retomada ate bater o tamanho exato
+    t0 = time.time()
+    attempt = 0
+    while True:
+        if cancel and cancel():
+            raise Cancelled()
+        start = os.path.getsize(enc_path) if os.path.exists(enc_path) else 0
+        if start >= total:
+            break
+        try:
+            r = client.open_download(file_arg, start)
+            done = start
+            with open(enc_path, "ab" if start else "wb") as f:
+                while True:
+                    if cancel and cancel():
+                        raise Cancelled()
+                    buf = r.read(0x10000)
+                    if not buf:
+                        break
+                    f.write(buf)
+                    done += len(buf)
+                    if progress:
+                        sp = done / max(time.time() - t0, 1e-6)
+                        progress(done, total, sp, "download")
+        except Cancelled:
+            raise
+        except Exception as e:
+            attempt += 1
+            try:
+                from downloader import log as _dlog
+                _dlog("samsung download erro '%s' (tentativa %d/8)" % (e, attempt))
+            except Exception:
+                pass
+            if attempt >= 8:
+                raise FUSError("falha ao baixar apos varias tentativas: %s" % e)
+            time.sleep(min(2.0 * attempt, 15.0))
+            # reconstroi a sessao FUS para retomar
+            client = FUSClient()
+            client.makereq("NF_DownloadBinaryInform.do",
+                           _inform_xml(info["version"], model, region, client.nonce, imei))
+            client.makereq("NF_DownloadBinaryInitForMass.do", _init_xml(info["filename"], client.nonce))
+            continue
+        # terminou a leitura: so sai quando o tamanho bate
+        if os.path.getsize(enc_path) >= total:
+            break
+        attempt += 1
+        if attempt >= 8:
+            raise FUSError("download terminou incompleto: %d/%d bytes"
+                           % (os.path.getsize(enc_path), total))
+        time.sleep(2.0)
+
+    enc_size = os.path.getsize(enc_path)
+    if enc_size != total:
+        raise FUSError("tamanho incorreto: %d/%d bytes" % (enc_size, total))
 
     # descriptografia AES-ECB em stream
     dec_path = enc_path.rsplit(".enc", 1)[0]
     c = AES.new(info["key"], AES.MODE_ECB)
-    enc_size = os.path.getsize(enc_path)
     if enc_size % 16 != 0:
         raise FUSError("tamanho invalido para descriptografia")
     t0 = time.time()

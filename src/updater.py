@@ -19,7 +19,7 @@ CLI:
 import base64, hashlib, json, os, re, sys, tempfile
 import urllib.request, http.cookiejar
 
-APP_VERSION = "0.9.5-beta"
+APP_VERSION = "0.9.6-beta"
 UA = "DownloadFirm-Updater/1.0"
 
 # ---------- ofuscacao leve (COSMETICA) ----------

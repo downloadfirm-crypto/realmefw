@@ -795,7 +795,8 @@ class App(tk.Tk):
             except Exception:
                 pass
             self._set_status(self.t("new_version", info.get("version")))
-            self._update_dialog(info)
+            if manual:                       # so abre a janela quando o usuario clica
+                self._update_dialog(info)
         elif manual:
             self._set_status(self.t("up_to_date", updater.APP_VERSION))
 

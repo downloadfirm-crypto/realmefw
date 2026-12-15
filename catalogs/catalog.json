@@ -1,0 +1,957 @@
+[
+  {
+    "name": "Realme 1",
+    "url": "https://realmefirmware.com/realme-1-firmware/",
+    "slug": "realme-1-firmware"
+  },
+  {
+    "name": "realme 10",
+    "url": "https://realmefirmware.com/realme-10/",
+    "slug": "realme-10"
+  },
+  {
+    "name": "realme 10 5g",
+    "url": "https://realmefirmware.com/realme-10-5g-firmware/",
+    "slug": "realme-10-5g-firmware"
+  },
+  {
+    "name": "Realme 10 Pro 5G",
+    "url": "https://realmefirmware.com/realme-10-pro-5g-firmware/",
+    "slug": "realme-10-pro-5g-firmware"
+  },
+  {
+    "name": "Realme 10 Pro Plus",
+    "url": "https://realmefirmware.com/realme-10-pro-plus-firmware/",
+    "slug": "realme-10-pro-plus-firmware"
+  },
+  {
+    "name": "realme 10s 5g",
+    "url": "https://realmefirmware.com/realme-10s-5g-firmware/",
+    "slug": "realme-10s-5g-firmware"
+  },
+  {
+    "name": "realme 11",
+    "url": "https://realmefirmware.com/realme-11-firmware/",
+    "slug": "realme-11-firmware"
+  },
+  {
+    "name": "Realme 11 5G",
+    "url": "https://realmefirmware.com/realme-11-5g-firmware/",
+    "slug": "realme-11-5g-firmware"
+  },
+  {
+    "name": "realme 11 pro",
+    "url": "https://realmefirmware.com/realme-11-pro-firmware/",
+    "slug": "realme-11-pro-firmware"
+  },
+  {
+    "name": "Realme 11 Pro Plus",
+    "url": "https://realmefirmware.com/realme-11-pro-plus-firmware/",
+    "slug": "realme-11-pro-plus-firmware"
+  },
+  {
+    "name": "Realme 11x 5G Specifications",
+    "url": "https://realmefirmware.com/realme-11x-5g-firmware/",
+    "slug": "realme-11x-5g-firmware"
+  },
+  {
+    "name": "Realme 12 5G",
+    "url": "https://realmefirmware.com/realme-12-firmware/",
+    "slug": "realme-12-firmware"
+  },
+  {
+    "name": "Realme 12 5G",
+    "url": "https://realmefirmware.com/realme-12-5g-firmware/",
+    "slug": "realme-12-5g-firmware"
+  },
+  {
+    "name": "Realme 12 Lite",
+    "url": "https://realmefirmware.com/realme-12-lite-firmware/",
+    "slug": "realme-12-lite-firmware"
+  },
+  {
+    "name": "realme 12 plus",
+    "url": "https://realmefirmware.com/realme-12-plus-5g-firmware/",
+    "slug": "realme-12-plus-5g-firmware"
+  },
+  {
+    "name": "Realme 12 Pro 5G",
+    "url": "https://realmefirmware.com/realme-12-pro-5g-firmware/",
+    "slug": "realme-12-pro-5g-firmware"
+  },
+  {
+    "name": "realme 12 pro plus",
+    "url": "https://realmefirmware.com/realme-13-pro-plus-firmware/",
+    "slug": "realme-13-pro-plus-firmware"
+  },
+  {
+    "name": "Realme 12 Pro Plus 5G",
+    "url": "https://realmefirmware.com/realme-12-pro-plus-5g-firmware/",
+    "slug": "realme-12-pro-plus-5g-firmware"
+  },
+  {
+    "name": "Realme 12X 5G",
+    "url": "https://realmefirmware.com/realme-12x-5g-firmware/",
+    "slug": "realme-12x-5g-firmware"
+  },
+  {
+    "name": "realme 13 4G",
+    "url": "https://realmefirmware.com/realme-13-4g-firmware/",
+    "slug": "realme-13-4g-firmware"
+  },
+  {
+    "name": "realme 13 5g",
+    "url": "https://realmefirmware.com/realme-13-5g-firmware/",
+    "slug": "realme-13-5g-firmware"
+  },
+  {
+    "name": "Realme 13 Plus",
+    "url": "https://realmefirmware.com/realme-13-plus-firmware/",
+    "slug": "realme-13-plus-firmware"
+  },
+  {
+    "name": "realme 13 pro 5G",
+    "url": "https://realmefirmware.com/realme-13-pro-5g-firmware/",
+    "slug": "realme-13-pro-5g-firmware"
+  },
+  {
+    "name": "Realme 14 5G",
+    "url": "https://realmefirmware.com/realme-14-5g/",
+    "slug": "realme-14-5g"
+  },
+  {
+    "name": "realme 14 pro",
+    "url": "https://realmefirmware.com/realme-14-pro-5g-firmware/",
+    "slug": "realme-14-pro-5g-firmware"
+  },
+  {
+    "name": "Realme 14 Pro Plus",
+    "url": "https://realmefirmware.com/realme-14-pro-plus-firmware/",
+    "slug": "realme-14-pro-plus-firmware"
+  },
+  {
+    "name": "Realme 14T 5G",
+    "url": "https://realmefirmware.com/realme-14t-5g-firmware/",
+    "slug": "realme-14t-5g-firmware"
+  },
+  {
+    "name": "realme 14x 5g",
+    "url": "https://realmefirmware.com/realme-14x-5g-firmware/",
+    "slug": "realme-14x-5g-firmware"
+  },
+  {
+    "name": "realme 15 5g",
+    "url": "https://realmefirmware.com/realme-15-5g-firmware/",
+    "slug": "realme-15-5g-firmware"
+  },
+  {
+    "name": "Realme 15 Pro 5G",
+    "url": "https://realmefirmware.com/realme-15-pro-5g-firmware/",
+    "slug": "realme-15-pro-5g-firmware"
+  },
+  {
+    "name": "Realme 15T 5G",
+    "url": "https://realmefirmware.com/realme-15t-firmware/",
+    "slug": "realme-15t-firmware"
+  },
+  {
+    "name": "Realme 15x 5G",
+    "url": "https://realmefirmware.com/realme-15x-5g-firmware/",
+    "slug": "realme-15x-5g-firmware"
+  },
+  {
+    "name": "Realme 16 5G",
+    "url": "https://realmefirmware.com/realme-16-5g-firmware/",
+    "slug": "realme-16-5g-firmware"
+  },
+  {
+    "name": "Realme 16 Pro 5G",
+    "url": "https://realmefirmware.com/realme-16-pro-5g-firmware/",
+    "slug": "realme-16-pro-5g-firmware"
+  },
+  {
+    "name": "Realme 16 Pro Plus",
+    "url": "https://realmefirmware.com/realme-16-pro-plus-firmware/",
+    "slug": "realme-16-pro-plus-firmware"
+  },
+  {
+    "name": "Realme 16T 5G",
+    "url": "https://realmefirmware.com/realme-16t-5g-firmware/",
+    "slug": "realme-16t-5g-firmware"
+  },
+  {
+    "name": "Realme 2",
+    "url": "https://realmefirmware.com/realme-2-firmware/",
+    "slug": "realme-2-firmware"
+  },
+  {
+    "name": "Realme 2 Pro",
+    "url": "https://realmefirmware.com/realme-2-pro-firmware-rmx1801/",
+    "slug": "realme-2-pro-firmware-rmx1801"
+  },
+  {
+    "name": "Realme 3",
+    "url": "https://realmefirmware.com/realme-3-firmware/",
+    "slug": "realme-3-firmware"
+  },
+  {
+    "name": "Realme 3 Pro",
+    "url": "https://realmefirmware.com/realme-3-pro-firmware/",
+    "slug": "realme-3-pro-firmware"
+  },
+  {
+    "name": "Realme 3i",
+    "url": "https://realmefirmware.com/realme-3i-firmware-download/",
+    "slug": "realme-3i-firmware-download"
+  },
+  {
+    "name": "Realme 5",
+    "url": "https://realmefirmware.com/realme-5-firmware/",
+    "slug": "realme-5-firmware"
+  },
+  {
+    "name": "Realme 5 Pro",
+    "url": "https://realmefirmware.com/realme-5-pro-firmware/",
+    "slug": "realme-5-pro-firmware"
+  },
+  {
+    "name": "Realme 5i",
+    "url": "https://realmefirmware.com/realme-5i-firmware/",
+    "slug": "realme-5i-firmware"
+  },
+  {
+    "name": "Realme 5S",
+    "url": "https://realmefirmware.com/realme-5s-firmware/",
+    "slug": "realme-5s-firmware"
+  },
+  {
+    "name": "Realme 6",
+    "url": "https://realmefirmware.com/realme-6-firmware/",
+    "slug": "realme-6-firmware"
+  },
+  {
+    "name": "Realme 6 Pro",
+    "url": "https://realmefirmware.com/realme-6-pro-firmware/",
+    "slug": "realme-6-pro-firmware"
+  },
+  {
+    "name": "Realme 6I",
+    "url": "https://realmefirmware.com/realme-6i/",
+    "slug": "realme-6i"
+  },
+  {
+    "name": "Realme 6s",
+    "url": "https://realmefirmware.com/realme-6s-firmware/",
+    "slug": "realme-6s-firmware"
+  },
+  {
+    "name": "Realme 7",
+    "url": "https://realmefirmware.com/realme-7-firmware/",
+    "slug": "realme-7-firmware"
+  },
+  {
+    "name": "Realme 7 5G",
+    "url": "https://realmefirmware.com/realme-7-5g-firmware/",
+    "slug": "realme-7-5g-firmware"
+  },
+  {
+    "name": "Realme 7 Pro",
+    "url": "https://realmefirmware.com/realme-7-pro-firmware/",
+    "slug": "realme-7-pro-firmware"
+  },
+  {
+    "name": "Realme 7i",
+    "url": "https://realmefirmware.com/realme-7i-firmware/",
+    "slug": "realme-7i-firmware"
+  },
+  {
+    "name": "Realme 8",
+    "url": "https://realmefirmware.com/realme-8-firmware/",
+    "slug": "realme-8-firmware"
+  },
+  {
+    "name": "Realme 8 5G",
+    "url": "https://realmefirmware.com/realme-8-5g-firmware/",
+    "slug": "realme-8-5g-firmware"
+  },
+  {
+    "name": "Realme 8 Pro",
+    "url": "https://realmefirmware.com/realme-8-pro-firmware/",
+    "slug": "realme-8-pro-firmware"
+  },
+  {
+    "name": "Realme 8i",
+    "url": "https://realmefirmware.com/realme-8i-firmware/",
+    "slug": "realme-8i-firmware"
+  },
+  {
+    "name": "Realme 8s 5G",
+    "url": "https://realmefirmware.com/realme-8s-5g-firmware/",
+    "slug": "realme-8s-5g-firmware"
+  },
+  {
+    "name": "Realme 8s 5G",
+    "url": "https://realmefirmware.com/realme-9-5g-speed-edition-firmware/",
+    "slug": "realme-9-5g-speed-edition-firmware"
+  },
+  {
+    "name": "realme 9 4g",
+    "url": "https://realmefirmware.com/realme-9-firmware/",
+    "slug": "realme-9-firmware"
+  },
+  {
+    "name": "realme 9 5g",
+    "url": "https://realmefirmware.com/realme-9-5g-firmware/",
+    "slug": "realme-9-5g-firmware"
+  },
+  {
+    "name": "Realme 9 Pro Plus",
+    "url": "https://realmefirmware.com/realme-9-pro-plus-firmware/",
+    "slug": "realme-9-pro-plus-firmware"
+  },
+  {
+    "name": "Realme 9 Pro Plus",
+    "url": "https://realmefirmware.com/realme-9-pro-5g-firmware/",
+    "slug": "realme-9-pro-5g-firmware"
+  },
+  {
+    "name": "realme 9i",
+    "url": "https://realmefirmware.com/realme-9i-firmware/",
+    "slug": "realme-9i-firmware"
+  },
+  {
+    "name": "realme 9i 5g",
+    "url": "https://realmefirmware.com/realme-9i-5g/",
+    "slug": "realme-9i-5g"
+  },
+  {
+    "name": "Realme c1",
+    "url": "https://realmefirmware.com/realme-c1-firmware/",
+    "slug": "realme-c1-firmware"
+  },
+  {
+    "name": "Realme C100i",
+    "url": "https://realmefirmware.com/realme-c100i-firmware/",
+    "slug": "realme-c100i-firmware"
+  },
+  {
+    "name": "Realme C11",
+    "url": "https://realmefirmware.com/realme-c11-firmware/",
+    "slug": "realme-c11-firmware"
+  },
+  {
+    "name": "Realme C11",
+    "url": "https://realmefirmware.com/realme-c11-2021-firmware/",
+    "slug": "realme-c11-2021-firmware"
+  },
+  {
+    "name": "Realme C12",
+    "url": "https://realmefirmware.com/realme-c12-firmware/",
+    "slug": "realme-c12-firmware"
+  },
+  {
+    "name": "Realme C15",
+    "url": "https://realmefirmware.com/realme-c15-firmware/",
+    "slug": "realme-c15-firmware"
+  },
+  {
+    "name": "Realme C15 Qualcomm Edition",
+    "url": "https://realmefirmware.com/realme-c15-qualcomm-edition-firmware/",
+    "slug": "realme-c15-qualcomm-edition-firmware"
+  },
+  {
+    "name": "Realme C17",
+    "url": "https://realmefirmware.com/realme-c17-firmware/",
+    "slug": "realme-c17-firmware"
+  },
+  {
+    "name": "Realme c2",
+    "url": "https://realmefirmware.com/realme-c2-firmware-rmx1941-rmx1945/",
+    "slug": "realme-c2-firmware-rmx1941-rmx1945"
+  },
+  {
+    "name": "Realme C20",
+    "url": "https://realmefirmware.com/realme-c20-firmware/",
+    "slug": "realme-c20-firmware"
+  },
+  {
+    "name": "Realme C21",
+    "url": "https://realmefirmware.com/realme-c21y-firmware/",
+    "slug": "realme-c21y-firmware"
+  },
+  {
+    "name": "Realme C21",
+    "url": "https://realmefirmware.com/realme-c21-firmware/",
+    "slug": "realme-c21-firmware"
+  },
+  {
+    "name": "Realme C25",
+    "url": "https://realmefirmware.com/realme-c25-firmware/",
+    "slug": "realme-c25-firmware"
+  },
+  {
+    "name": "Realme C25s",
+    "url": "https://realmefirmware.com/realme-c25s-firmware/",
+    "slug": "realme-c25s-firmware"
+  },
+  {
+    "name": "Realme C25Y",
+    "url": "https://realmefirmware.com/realme-c25y-firmware/",
+    "slug": "realme-c25y-firmware"
+  },
+  {
+    "name": "Realme C3",
+    "url": "https://realmefirmware.com/realme-c3i-firmware/",
+    "slug": "realme-c3i-firmware"
+  },
+  {
+    "name": "Realme C3",
+    "url": "https://realmefirmware.com/realme-c3-firmware/",
+    "slug": "realme-c3-firmware"
+  },
+  {
+    "name": "realme c30",
+    "url": "https://realmefirmware.com/realme-c30-firmware/",
+    "slug": "realme-c30-firmware"
+  },
+  {
+    "name": "realme c30s",
+    "url": "https://realmefirmware.com/realme-c30s-firmware/",
+    "slug": "realme-c30s-firmware"
+  },
+  {
+    "name": "realme c31",
+    "url": "https://realmefirmware.com/realme-c31-firmware/",
+    "slug": "realme-c31-firmware"
+  },
+  {
+    "name": "realme c33",
+    "url": "https://realmefirmware.com/realme-c33-firmware/",
+    "slug": "realme-c33-firmware"
+  },
+  {
+    "name": "Realme C33 2023",
+    "url": "https://realmefirmware.com/realme-c33-2023-firmware/",
+    "slug": "realme-c33-2023-firmware"
+  },
+  {
+    "name": "realme c35",
+    "url": "https://realmefirmware.com/realme-c35-firmware/",
+    "slug": "realme-c35-firmware"
+  },
+  {
+    "name": "realme c51",
+    "url": "https://realmefirmware.com/realme-c51-firmware/",
+    "slug": "realme-c51-firmware"
+  },
+  {
+    "name": "Realme C51s",
+    "url": "https://realmefirmware.com/realme-c51s/",
+    "slug": "realme-c51s"
+  },
+  {
+    "name": "Realme C53",
+    "url": "https://realmefirmware.com/realme-c53-firmware/",
+    "slug": "realme-c53-firmware"
+  },
+  {
+    "name": "Realme C55",
+    "url": "https://realmefirmware.com/realme-c55-firmware/",
+    "slug": "realme-c55-firmware"
+  },
+  {
+    "name": "realme c61",
+    "url": "https://realmefirmware.com/realme-c61-firmware/",
+    "slug": "realme-c61-firmware"
+  },
+  {
+    "name": "realme c63 4G",
+    "url": "https://realmefirmware.com/realme-c63-4g-firmware/",
+    "slug": "realme-c63-4g-firmware"
+  },
+  {
+    "name": "realme c63 5g",
+    "url": "https://realmefirmware.com/realme-c63-5g-firmware/",
+    "slug": "realme-c63-5g-firmware"
+  },
+  {
+    "name": "realme c65",
+    "url": "https://realmefirmware.com/realme-c65-firmware/",
+    "slug": "realme-c65-firmware"
+  },
+  {
+    "name": "realme c65 5g",
+    "url": "https://realmefirmware.com/realme-c65-5g-firmware/",
+    "slug": "realme-c65-5g-firmware"
+  },
+  {
+    "name": "Realme C71",
+    "url": "https://realmefirmware.com/realme-c71-firmware/",
+    "slug": "realme-c71-firmware"
+  },
+  {
+    "name": "realme c73 5g",
+    "url": "https://realmefirmware.com/realme-c73-5g-firmware/",
+    "slug": "realme-c73-5g-firmware"
+  },
+  {
+    "name": "realme c75",
+    "url": "https://realmefirmware.com/realme-c75-firmware/",
+    "slug": "realme-c75-firmware"
+  },
+  {
+    "name": "Realme C75 5G",
+    "url": "https://realmefirmware.com/realme-c75-5g-firmware/",
+    "slug": "realme-c75-5g-firmware"
+  },
+  {
+    "name": "Realme C75x",
+    "url": "https://realmefirmware.com/realme-c75x-firmware/",
+    "slug": "realme-c75x-firmware"
+  },
+  {
+    "name": "Realme C83",
+    "url": "https://realmefirmware.com/realme-c83-5g-firmware/",
+    "slug": "realme-c83-5g-firmware"
+  },
+  {
+    "name": "Realme C85 5G",
+    "url": "https://realmefirmware.com/realme-c85-5g-firmware/",
+    "slug": "realme-c85-5g-firmware"
+  },
+  {
+    "name": "Realme GT",
+    "url": "https://realmefirmware.com/realme-gt-firmware/",
+    "slug": "realme-gt-firmware"
+  },
+  {
+    "name": "realme gt 2",
+    "url": "https://realmefirmware.com/realme-gt-2-firmware/",
+    "slug": "realme-gt-2-firmware"
+  },
+  {
+    "name": "realme gt 2 pro",
+    "url": "https://realmefirmware.com/realme-gt-2-pro-firmware/",
+    "slug": "realme-gt-2-pro-firmware"
+  },
+  {
+    "name": "realme gt 6",
+    "url": "https://realmefirmware.com/realme-gt-6-firmware/",
+    "slug": "realme-gt-6-firmware"
+  },
+  {
+    "name": "Realme GT 6T",
+    "url": "https://realmefirmware.com/realme-gt-6t-firmware/",
+    "slug": "realme-gt-6t-firmware"
+  },
+  {
+    "name": "Realme GT 7",
+    "url": "https://realmefirmware.com/realme-gt-7-firmware/",
+    "slug": "realme-gt-7-firmware"
+  },
+  {
+    "name": "Realme GT 7 Dream Edition",
+    "url": "https://realmefirmware.com/realme-gt-7-dream-edition/",
+    "slug": "realme-gt-7-dream-edition"
+  },
+  {
+    "name": "Realme GT 7 Pro",
+    "url": "https://realmefirmware.com/realme-gt-7-pro-firmware/",
+    "slug": "realme-gt-7-pro-firmware"
+  },
+  {
+    "name": "realme gt 7t",
+    "url": "https://realmefirmware.com/realme-gt-7t-firmware/",
+    "slug": "realme-gt-7t-firmware"
+  },
+  {
+    "name": "Realme GT Master Edition",
+    "url": "https://realmefirmware.com/realme-gt-master-edition-firmware/",
+    "slug": "realme-gt-master-edition-firmware"
+  },
+  {
+    "name": "Realme GT Neo 3",
+    "url": "https://realmefirmware.com/realme-gt-neo-3-firmware/",
+    "slug": "realme-gt-neo-3-firmware"
+  },
+  {
+    "name": "Realme GT NEO 3",
+    "url": "https://realmefirmware.com/realme-gt-neo-3-150w-firmware/",
+    "slug": "realme-gt-neo-3-150w-firmware"
+  },
+  {
+    "name": "realme gt neo 5",
+    "url": "https://realmefirmware.com/realme-gt-neo-5-firmware/",
+    "slug": "realme-gt-neo-5-firmware"
+  },
+  {
+    "name": "Realme GT Neo 5 240W",
+    "url": "https://realmefirmware.com/realme-gt-neo-5-240w-firmware/",
+    "slug": "realme-gt-neo-5-240w-firmware"
+  },
+  {
+    "name": "Realme GT Neo2 5G",
+    "url": "https://realmefirmware.com/realme-gt-neo2-5g-firmware/",
+    "slug": "realme-gt-neo2-5g-firmware"
+  },
+  {
+    "name": "Realme GT Neo5 SE",
+    "url": "https://realmefirmware.com/realme-gt-neo5-se-firmware/",
+    "slug": "realme-gt-neo5-se-firmware"
+  },
+  {
+    "name": "Realme GT2 Explorer Master Firmwae",
+    "url": "https://realmefirmware.com/realme-gt2-explorer-master-firmware/",
+    "slug": "realme-gt2-explorer-master-firmware"
+  },
+  {
+    "name": "Realme GT3",
+    "url": "https://realmefirmware.com/realme-gt3-firmware/",
+    "slug": "realme-gt3-firmware"
+  },
+  {
+    "name": "Realme Narzo 10",
+    "url": "https://realmefirmware.com/realme-narzo-10-firmware/",
+    "slug": "realme-narzo-10-firmware"
+  },
+  {
+    "name": "Realme Narzo 100 Lite",
+    "url": "https://realmefirmware.com/realme-narzo-100-lite-firmware/",
+    "slug": "realme-narzo-100-lite-firmware"
+  },
+  {
+    "name": "Realme Narzo 10A",
+    "url": "https://realmefirmware.com/realme-narzo-10a-firmware/",
+    "slug": "realme-narzo-10a-firmware"
+  },
+  {
+    "name": "Realme Narzo 20",
+    "url": "https://realmefirmware.com/realme-narzo-20-firmware/",
+    "slug": "realme-narzo-20-firmware"
+  },
+  {
+    "name": "Realme Narzo 20 Pro",
+    "url": "https://realmefirmware.com/realme-narzo-20-pro-firmware/",
+    "slug": "realme-narzo-20-pro-firmware"
+  },
+  {
+    "name": "Realme Narzo 20A",
+    "url": "https://realmefirmware.com/realme-narzo-20a-firmware/",
+    "slug": "realme-narzo-20a-firmware"
+  },
+  {
+    "name": "Realme Narzo 30",
+    "url": "https://realmefirmware.com/realme-narzo-30-firmware/",
+    "slug": "realme-narzo-30-firmware"
+  },
+  {
+    "name": "realme narzo 30 5G",
+    "url": "https://realmefirmware.com/realme-narzo-30-5g-firmware/",
+    "slug": "realme-narzo-30-5g-firmware"
+  },
+  {
+    "name": "Realme narzo 30 Pro 5G",
+    "url": "https://realmefirmware.com/realme-narzo-30-pro-5g-firmware/",
+    "slug": "realme-narzo-30-pro-5g-firmware"
+  },
+  {
+    "name": "Realme Narzo 30A",
+    "url": "https://realmefirmware.com/realme-narzo-30a-firmware/",
+    "slug": "realme-narzo-30a-firmware"
+  },
+  {
+    "name": "Realme Narzo 50 5G",
+    "url": "https://realmefirmware.com/realme-narzo-50-5g-firmware/",
+    "slug": "realme-narzo-50-5g-firmware"
+  },
+  {
+    "name": "Realme Narzo 50 Pro",
+    "url": "https://realmefirmware.com/realme-narzo-50-pro-firmware/",
+    "slug": "realme-narzo-50-pro-firmware"
+  },
+  {
+    "name": "Realme Narzo 50A",
+    "url": "https://realmefirmware.com/realme-narzo-50a-firmware/",
+    "slug": "realme-narzo-50a-firmware"
+  },
+  {
+    "name": "realme narzo 50a prime",
+    "url": "https://realmefirmware.com/realme-narzo-50a-prime-firmware/",
+    "slug": "realme-narzo-50a-prime-firmware"
+  },
+  {
+    "name": "realme narzo 50i",
+    "url": "https://realmefirmware.com/realme-narzo-50i-firmware/",
+    "slug": "realme-narzo-50i-firmware"
+  },
+  {
+    "name": "realme narzo 50i",
+    "url": "https://realmefirmware.com/realme-narzo-50-firmware/",
+    "slug": "realme-narzo-50-firmware"
+  },
+  {
+    "name": "realme narzo 50i prime",
+    "url": "https://realmefirmware.com/realme-narzo-50i-prime-firmware/",
+    "slug": "realme-narzo-50i-prime-firmware"
+  },
+  {
+    "name": "Realme Narzo 60",
+    "url": "https://realmefirmware.com/realme-narzo-60-firmware/",
+    "slug": "realme-narzo-60-firmware"
+  },
+  {
+    "name": "Realme Narzo 60 Pro",
+    "url": "https://realmefirmware.com/realme-narzo-60-pro-firmware/",
+    "slug": "realme-narzo-60-pro-firmware"
+  },
+  {
+    "name": "Realme Narzo 60x 5G",
+    "url": "https://realmefirmware.com/realme-narzo-60x-5g-firmware/",
+    "slug": "realme-narzo-60x-5g-firmware"
+  },
+  {
+    "name": "Realme Narzo 70 Turbo",
+    "url": "https://realmefirmware.com/realme-narzo-70-turbo-firmware/",
+    "slug": "realme-narzo-70-turbo-firmware"
+  },
+  {
+    "name": "realme narzo 80 lite",
+    "url": "https://realmefirmware.com/realme-narzo-80-lite-5g-firmware/",
+    "slug": "realme-narzo-80-lite-5g-firmware"
+  },
+  {
+    "name": "Realme Narzo 80 Pro 5G",
+    "url": "https://realmefirmware.com/realme-narzo-80-pro-firmware/",
+    "slug": "realme-narzo-80-pro-firmware"
+  },
+  {
+    "name": "Realme Narzo 80x 5G",
+    "url": "https://realmefirmware.com/realme-narzo-80x-5g-firmware/",
+    "slug": "realme-narzo-80x-5g-firmware"
+  },
+  {
+    "name": "Realme Narzo 90 5G",
+    "url": "https://realmefirmware.com/realme-narzo-90-5g-firmware/",
+    "slug": "realme-narzo-90-5g-firmware"
+  },
+  {
+    "name": "Realme Narzo 90x 5g",
+    "url": "https://realmefirmware.com/realme-narzo-90x-firmware/",
+    "slug": "realme-narzo-90x-firmware"
+  },
+  {
+    "name": "realme narzo n53",
+    "url": "https://realmefirmware.com/realme-narzo-n53-firmware/",
+    "slug": "realme-narzo-n53-firmware"
+  },
+  {
+    "name": "Realme Narzo N55",
+    "url": "https://realmefirmware.com/realme-narzo-n55-firmware/",
+    "slug": "realme-narzo-n55-firmware"
+  },
+  {
+    "name": "realme narzo n63",
+    "url": "https://realmefirmware.com/realme-narzo-n63-firmware/",
+    "slug": "realme-narzo-n63-firmware"
+  },
+  {
+    "name": "Realme Narzo N65",
+    "url": "https://realmefirmware.com/realme-narzo-n65-firmware/",
+    "slug": "realme-narzo-n65-firmware"
+  },
+  {
+    "name": "Realme Narzo Power",
+    "url": "https://realmefirmware.com/realme-narzo-power-5g-firmware/",
+    "slug": "realme-narzo-power-5g-firmware"
+  },
+  {
+    "name": "realme neo 3 gt",
+    "url": "https://realmefirmware.com/realme-gt-neo-3t-firmware/",
+    "slug": "realme-gt-neo-3t-firmware"
+  },
+  {
+    "name": "Realme Note 50",
+    "url": "https://realmefirmware.com/realme-note-50-firmware/",
+    "slug": "realme-note-50-firmware"
+  },
+  {
+    "name": "realme note 60",
+    "url": "https://realmefirmware.com/realme-note-60-firmware/",
+    "slug": "realme-note-60-firmware"
+  },
+  {
+    "name": "realme p1",
+    "url": "https://realmefirmware.com/realme-p1-5g-firmware/",
+    "slug": "realme-p1-5g-firmware"
+  },
+  {
+    "name": "Realme P1 Pro",
+    "url": "https://realmefirmware.com/realme-p1-pro-5g-firmware/",
+    "slug": "realme-p1-pro-5g-firmware"
+  },
+  {
+    "name": "Realme P1 Speed 5G",
+    "url": "https://realmefirmware.com/realme-p1-speed-5g-firmware/",
+    "slug": "realme-p1-speed-5g-firmware"
+  },
+  {
+    "name": "Realme P2 Pro 5G",
+    "url": "https://realmefirmware.com/realme-p2-pro-5g-firmware/",
+    "slug": "realme-p2-pro-5g-firmware"
+  },
+  {
+    "name": "Realme P3 5G",
+    "url": "https://realmefirmware.com/realme-p3-5g-firmware/",
+    "slug": "realme-p3-5g-firmware"
+  },
+  {
+    "name": "Realme P3 Pro 5G",
+    "url": "https://realmefirmware.com/realme-p3-pro-5g-firmware/",
+    "slug": "realme-p3-pro-5g-firmware"
+  },
+  {
+    "name": "Realme P3 Ultra 5G",
+    "url": "https://realmefirmware.com/realme-p3-ultra-5g-firmware/",
+    "slug": "realme-p3-ultra-5g-firmware"
+  },
+  {
+    "name": "Realme P3x 5G",
+    "url": "https://realmefirmware.com/realme-p3x-5g-firmware/",
+    "slug": "realme-p3x-5g-firmware"
+  },
+  {
+    "name": "Realme P4 5G",
+    "url": "https://realmefirmware.com/realme-p4-5g-firmware/",
+    "slug": "realme-p4-5g-firmware"
+  },
+  {
+    "name": "Realme P4 Lite 4G",
+    "url": "https://realmefirmware.com/realme-p4-lite-4g-firmware/",
+    "slug": "realme-p4-lite-4g-firmware"
+  },
+  {
+    "name": "Realme P4 Lite 5G",
+    "url": "https://realmefirmware.com/realme-p4-lite-5g-firmware/",
+    "slug": "realme-p4-lite-5g-firmware"
+  },
+  {
+    "name": "realme p4 power",
+    "url": "https://realmefirmware.com/realme-p4-power-firmware/",
+    "slug": "realme-p4-power-firmware"
+  },
+  {
+    "name": "Realme P4 Pro 5G",
+    "url": "https://realmefirmware.com/realme-p4-pro-5g-firmware/",
+    "slug": "realme-p4-pro-5g-firmware"
+  },
+  {
+    "name": "Realme P4x 5G",
+    "url": "https://realmefirmware.com/realme-p4x-5g-firmware/",
+    "slug": "realme-p4x-5g-firmware"
+  },
+  {
+    "name": "Realme Pad",
+    "url": "https://realmefirmware.com/realme-pad-firmware/",
+    "slug": "realme-pad-firmware"
+  },
+  {
+    "name": "Realme Pad",
+    "url": "https://realmefirmware.com/realme-pad-lte-firmware/",
+    "slug": "realme-pad-lte-firmware"
+  },
+  {
+    "name": "Realme Pad 2 Lite",
+    "url": "https://realmefirmware.com/realme-pad-2-lite-firmware/",
+    "slug": "realme-pad-2-lite-firmware"
+  },
+  {
+    "name": "realme pad mini Firmwae",
+    "url": "https://realmefirmware.com/realme-pad-mini-firmware/",
+    "slug": "realme-pad-mini-firmware"
+  },
+  {
+    "name": "realme pad x",
+    "url": "https://realmefirmware.com/realme-pad-x-firmware/",
+    "slug": "realme-pad-x-firmware"
+  },
+  {
+    "name": "Realme Q5i",
+    "url": "https://realmefirmware.com/realme-q5i-firmware/",
+    "slug": "realme-q5i-firmware"
+  },
+  {
+    "name": "realme u1",
+    "url": "https://realmefirmware.com/realme-u1/",
+    "slug": "realme-u1"
+  },
+  {
+    "name": "realme v20",
+    "url": "https://realmefirmware.com/realme-v20-firmware/",
+    "slug": "realme-v20-firmware"
+  },
+  {
+    "name": "Realme v30",
+    "url": "https://realmefirmware.com/realme-v30-firmware/",
+    "slug": "realme-v30-firmware"
+  },
+  {
+    "name": "realme v60 pro",
+    "url": "https://realmefirmware.com/realme-v60-pro-firmware/",
+    "slug": "realme-v60-pro-firmware"
+  },
+  {
+    "name": "Realme X",
+    "url": "https://realmefirmware.com/realme-x-firmware/",
+    "slug": "realme-x-firmware"
+  },
+  {
+    "name": "Realme X2",
+    "url": "https://realmefirmware.com/realme-x2-pro-firmware/",
+    "slug": "realme-x2-pro-firmware"
+  },
+  {
+    "name": "Realme X2",
+    "url": "https://realmefirmware.com/realme-x2-flash-file/",
+    "slug": "realme-x2-flash-file"
+  },
+  {
+    "name": "Realme X3",
+    "url": "https://realmefirmware.com/realme-x3-firmware/",
+    "slug": "realme-x3-firmware"
+  },
+  {
+    "name": "realme x3 superzoom",
+    "url": "https://realmefirmware.com/realme-x3-superzoom-firmware/",
+    "slug": "realme-x3-superzoom-firmware"
+  },
+  {
+    "name": "Realme X50 5G",
+    "url": "https://realmefirmware.com/realme-x50-5g-firmware/",
+    "slug": "realme-x50-5g-firmware"
+  },
+  {
+    "name": "Realme X50 Pro 5G",
+    "url": "https://realmefirmware.com/realme-x50-pro-5g-firmware/",
+    "slug": "realme-x50-pro-5g-firmware"
+  },
+  {
+    "name": "Realme X7 5G",
+    "url": "https://realmefirmware.com/realme-x7-5g-firmware/",
+    "slug": "realme-x7-5g-firmware"
+  },
+  {
+    "name": "Realme X7 Max",
+    "url": "https://realmefirmware.com/realme-x7-max-firmware/",
+    "slug": "realme-x7-max-firmware"
+  },
+  {
+    "name": "Realme X7 Pro 5G",
+    "url": "https://realmefirmware.com/realme-x7-pro-5g-firmware/",
+    "slug": "realme-x7-pro-5g-firmware"
+  },
+  {
+    "name": "Realme Xt",
+    "url": "https://realmefirmware.com/realme-xt-firmware-rmx1921/",
+    "slug": "realme-xt-firmware-rmx1921"
+  }
+]

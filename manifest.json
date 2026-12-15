@@ -1,0 +1,8 @@
+{
+  "version": "1.3.0",
+  "filename": "RealmeFW.exe",
+  "type": "replace",
+  "url": "COLE_AQUI_O_LINK_DIRETO_MEDIAFIRE_OU_DRIVE_OU_RELEASE",
+  "sha256": "COLE_AQUI_O_SHA256_DO_ARQUIVO",
+  "notes": "Primeira versao publicada. Edite este arquivo a cada release: suba o novo RealmeFW.exe no MediaFire/Drive/GitHub Releases, rode publicar_update.py para pegar o SHA-256 e cole aqui, e aumente o campo version."
+}

@@ -43,6 +43,19 @@ jobs:
           $v = '${{ steps.ver.outputs.version }}'
           (Get-Content src/updater.py) -replace 'APP_VERSION = "[^"]*"', "APP_VERSION = `"$v`"" | Set-Content src/updater.py -Encoding utf8
 
+      - name: Injetar token de telemetria (opcional)
+        shell: pwsh
+        env:
+          TTOK: ${{ secrets.TELEMETRY_TOKEN }}
+        run: |
+          if ($env:TTOK) {
+            $obf = python -c "import sys; sys.path.insert(0,'src'); import updater; print(updater.obfuscate(sys.argv[1]))" "$env:TTOK"
+            (Get-Content src/telemetry.py) -replace '_TOKEN_OBF = ""', "_TOKEN_OBF = `"$obf`"" | Set-Content src/telemetry.py -Encoding utf8
+            Write-Host "telemetria habilitada"
+          } else {
+            Write-Host "sem secret TELEMETRY_TOKEN; relatorios ficam apenas locais"
+          }
+
       - name: Build do executavel
         run: pyinstaller --onefile --noconsole --name DownloadFirm --paths src --collect-all Crypto src/realme_fw_gui.py
 

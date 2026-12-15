@@ -44,13 +44,13 @@ jobs:
           (Get-Content src/updater.py) -replace 'APP_VERSION = "[^"]*"', "APP_VERSION = `"$v`"" | Set-Content src/updater.py -Encoding utf8
 
       - name: Build do executavel
-        run: pyinstaller --onefile --noconsole --name RealmeFW --paths src src/realme_fw_gui.py
+        run: pyinstaller --onefile --noconsole --name DownloadFirm --paths src src/realme_fw_gui.py
 
       - name: SHA-256
         id: hash
         shell: pwsh
         run: |
-          $h = (Get-FileHash dist/RealmeFW.exe -Algorithm SHA256).Hash.ToLower()
+          $h = (Get-FileHash dist/DownloadFirm.exe -Algorithm SHA256).Hash.ToLower()
           "sha=$h" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Host "SHA-256: $h"
 
@@ -60,7 +60,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $v = '${{ steps.ver.outputs.version }}'
-          gh release create "v$v" dist/RealmeFW.exe --repo $env:GITHUB_REPOSITORY --title "RealmeFW v$v" --notes "Build automatico v$v"
+          gh release create "v$v" dist/DownloadFirm.exe --repo $env:GITHUB_REPOSITORY --title "Download Firm v$v" --notes "Build automatico v$v" --prerelease
 
       - name: Atualizar manifest.json e versao no main
         shell: pwsh
@@ -69,8 +69,8 @@ jobs:
         run: |
           $v   = '${{ steps.ver.outputs.version }}'
           $sha = '${{ steps.hash.outputs.sha }}'
-          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$v/RealmeFW.exe"
-          $man = [ordered]@{ version=$v; filename="RealmeFW.exe"; type="replace"; url=$url; sha256=$sha; notes="Atualizacao v$v" }
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$v/DownloadFirm.exe"
+          $man = [ordered]@{ version=$v; filename="DownloadFirm.exe"; type="replace"; url=$url; sha256=$sha; notes="Atualizacao v$v" }
           ($man | ConvertTo-Json) | Set-Content manifest.json -Encoding utf8
           git config user.name  "downloadfirm-crypto"
           git config user.email "downloadfirm-crypto@users.noreply.github.com"

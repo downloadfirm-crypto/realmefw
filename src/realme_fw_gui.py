@@ -1,30 +1,33 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""RealmeFW GUI - selecione modelo e versao, copie/abra o link oficial.
-Tema vidro em tons azul -> roxo -> rosa. So biblioteca padrao (Python 3)."""
+"""Download Firm - baixador universal de firmware oficial (beta).
+Multi-marca, link oficial, com traducao automatica pelo idioma do sistema.
+So biblioteca padrao (Python 3)."""
 
-import os, sys, json, re, html, math, random, time, threading, webbrowser
+import os, sys, json, re, html, math, random, time, locale, threading, webbrowser
 import urllib.request, urllib.error
 import tkinter as tk
 from tkinter import ttk, messagebox
 import updater
 
+UA = "DownloadFirm/1.0 (+firmware link resolver; single-user)"
+OUR_REPO = "https://raw.githubusercontent.com/downloadfirm-crypto/realmefw/main/"
+
+# ---- Realme ----
 BASE = "https://realmefirmware.com"
 INDEX = BASE + "/realme-firmware-by-models/"
 CDN = "https://rms01.realme.net/sw/"
-UA = "RealmeFW/1.0 (+firmware link resolver; single-user)"
 LABELS = ["Device", "Codename", "Region", "Version", "System",
           "Android", "Size", "Type", "Release Date", "Package Name"]
 BLOCK = {"usb-driver", "terms-and-conditions", "privacy-policy", "disclaimer",
          "about-us", "realme-laptops-drivers", "realme-firmware-by-models",
          "find-realme-models", "contact-us", "contact", "home"}
 FWD = "https://firmwaredrive.com"
-# NOSSO espelho (abrir este repo no GitHub). O app sempre tenta o nosso 1o,
-# depois a fonte original, e por fim a copia local embutida.
-OUR_REPO = "https://raw.githubusercontent.com/downloadfirm-crypto/realmefw/main/"
 CSV_URL = "https://raw.githubusercontent.com/Technical-Mishra-XD/ONLINE-SOLUTION/refs/heads/main/realme.csv"
 CSV_SOURCES = [OUR_REPO + "catalogs/realme_official.csv", CSV_URL]
-CATALOG_SOURCES = [OUR_REPO + "catalogs/catalog.json"]
+# ---- Xiaomi ----
+XIAOMI_URL = "https://raw.githubusercontent.com/XiaomiFirmwareUpdater/miui-updates-tracker/master/data/latest.yml"
+XIAOMI_SOURCES = [OUR_REPO + "catalogs/xiaomi_latest.yml", XIAOMI_URL]
 
 
 def appdir():
@@ -34,15 +37,41 @@ def appdir():
 
 CATALOG = os.path.join(appdir(), "catalog.json")
 CSV_CACHE = os.path.join(appdir(), "official_links.csv")
+XIAOMI_CACHE = os.path.join(appdir(), "xiaomi_latest.yml")
 
 
-# ============================ dados ============================
+# ============================ util rede ============================
 def fetch(url, timeout=40):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read().decode("utf-8", "replace")
 
 
+def _cached_multi(cache_path, sources, force=False, validate=lambda d: len(d) > 50):
+    if force and os.path.exists(cache_path):
+        try:
+            os.remove(cache_path)
+        except OSError:
+            pass
+    if os.path.exists(cache_path):
+        with open(cache_path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    for src in sources:
+        try:
+            d = fetch(src)
+            if d and validate(d):
+                try:
+                    with open(cache_path, "w", encoding="utf-8") as f:
+                        f.write(d)
+                except OSError:
+                    pass
+                return d
+        except Exception:
+            continue
+    raise RuntimeError("catalogo indisponivel em todas as fontes")
+
+
+# ============================ Realme dados ============================
 def slug_of(url):
     return url.rstrip("/").rsplit("/", 1)[-1]
 
@@ -73,11 +102,21 @@ def build_catalog():
     return out
 
 
-def load_catalog():
-    if os.path.exists(CATALOG):
-        with open(CATALOG, encoding="utf-8") as f:
-            return json.load(f)
+def load_catalog(force=False):
+    if not force:
+        for src in CATALOG_SOURCES_JSON:
+            try:
+                d = json.loads(fetch(src))
+                if isinstance(d, list) and d:
+                    return d
+            except Exception:
+                pass
+        if os.path.exists(CATALOG):
+            with open(CATALOG, encoding="utf-8") as f:
+                return json.load(f)
     return build_catalog()
+
+CATALOG_SOURCES_JSON = [OUR_REPO + "catalogs/catalog.json"]
 
 
 def strip_tags(s):
@@ -95,7 +134,6 @@ def parse_device(url):
     links = re.findall(r'href="(https?://[^"]+?\.zip)"', page, re.I)
     off = [l for l in links if "realme.net" in l]
     info["links"] = list(dict.fromkeys(off + links))
-    info["page"] = url
     return info
 
 
@@ -113,12 +151,9 @@ def resolve_package(text):
     if len(timestamp) == 16:
         stamps.append(timestamp)
     elif len(timestamp) == 14:
-        stamps.append("20" + timestamp)
-        stamps.append(timestamp + "00")
-        stamps.append(timestamp)
+        stamps += ["20" + timestamp, timestamp + "00", timestamp]
     else:
-        stamps.append(timestamp + "0" * (16 - len(timestamp)) if len(timestamp) < 16 else timestamp)
-        stamps.append(timestamp)
+        stamps += [timestamp + "0" * (16 - len(timestamp)) if len(timestamp) < 16 else timestamp, timestamp]
     seen, ordered = set(), []
     for s in stamps:
         if s not in seen:
@@ -160,31 +195,7 @@ def parse_fname(fname, codename):
 
 
 def load_official_csv(force=False):
-    if force and os.path.exists(CSV_CACHE):
-        try:
-            os.remove(CSV_CACHE)
-        except OSError:
-            pass
-    if os.path.exists(CSV_CACHE):
-        with open(CSV_CACHE, encoding="utf-8", errors="replace") as f:
-            return f.read()
-    data = None
-    for src in CSV_SOURCES:                      # nosso espelho -> fonte original
-        try:
-            d = fetch(src)
-            if d and "," in d:
-                data = d
-                break
-        except Exception:
-            continue
-    if data is None:
-        raise RuntimeError("catalogo oficial indisponivel em todas as fontes")
-    try:
-        with open(CSV_CACHE, "w", encoding="utf-8") as f:
-            f.write(data)
-    except OSError:
-        pass
-    return data
+    return _cached_multi(CSV_CACHE, CSV_SOURCES, force, validate=lambda d: "," in d)
 
 
 def official_builds(codename):
@@ -201,8 +212,7 @@ def official_builds(codename):
         if model.upper() != codename.upper() or not url.startswith("http"):
             continue
         m = re.search(r"(?i)_(\d+[._][A-Za-z]\.\d+)_", fname)
-        rows.append({"version": m.group(1) if m else fname,
-                     "file": fname, "region": region, "url": url})
+        rows.append({"version": m.group(1) if m else fname, "file": fname, "region": region, "url": url})
     best = {}
     for r in rows:
         v = r["version"]
@@ -211,77 +221,278 @@ def official_builds(codename):
     return list(best.values())
 
 
+# ============================ Xiaomi dados ============================
+def _yval(v):
+    v = v.strip()
+    if len(v) >= 2 and v[0] in "'\"" and v[-1] == v[0]:
+        v = v[1:-1]
+    return v
+
+
+def _parse_yaml_list(text):
+    recs, cur = [], None
+    for line in text.splitlines():
+        if line.startswith("- "):
+            if cur:
+                recs.append(cur)
+            cur = {}
+            m = re.match(r"- ([A-Za-z0-9_]+):\s?(.*)$", line)
+            if m:
+                cur[m.group(1)] = _yval(m.group(2))
+        elif cur is not None:
+            m = re.match(r"\s+([A-Za-z0-9_]+):\s?(.*)$", line)
+            if m:
+                cur[m.group(1)] = _yval(m.group(2))
+    if cur:
+        recs.append(cur)
+    return recs
+
+
+_XIAOMI_RECS = None
+
+
+def _xiaomi_load(force=False):
+    global _XIAOMI_RECS
+    if _XIAOMI_RECS is None or force:
+        data = _cached_multi(XIAOMI_CACHE, XIAOMI_SOURCES, force, validate=lambda d: "link:" in d)
+        _XIAOMI_RECS = [r for r in _parse_yaml_list(data) if r.get("link")]
+    return _XIAOMI_RECS
+
+
+def xiaomi_devices():
+    recs = _xiaomi_load()
+    seen, out = set(), []
+    for r in recs:
+        cod = r.get("codename", "")
+        if cod and cod not in seen:
+            seen.add(cod)
+            out.append({"name": r.get("name", cod), "codename": cod})
+    out.sort(key=lambda d: d["name"].lower())
+    return out
+
+
+def xiaomi_get_builds(dev):
+    recs = _xiaomi_load()
+    builds = []
+    for r in recs:
+        if r.get("codename") != dev["codename"]:
+            continue
+        url = r.get("link", "")
+        detail = ("%s\nVersao: %s\nAndroid: %s  -  %s  -  %s\nTamanho: %s\nMD5: %s\n\n"
+                  "LINK OFICIAL (CDN Xiaomi) - pode baixar." % (
+                      r.get("name", ""), r.get("version", "?"), r.get("android", "?"),
+                      r.get("branch", ""), r.get("method", ""), r.get("size", "?"), r.get("md5", "")))
+        builds.append({"version": r.get("version", "?"),
+                       "type": "%s/%s" % (r.get("branch", ""), r.get("method", "")),
+                       "url": url, "cands": [url], "exact": True, "verified": True,
+                       "detail": detail})
+    builds.sort(key=lambda b: b["version"], reverse=True)
+    return builds, {}
+
+
+# ============================ Realme builds (fluxo unico) ============================
+def realme_devices():
+    return load_catalog()
+
+
+def realme_get_builds(dev):
+    info = parse_device(dev["url"])
+    builds = []
+    links = info.get("links") or []
+    pkg = info.get("Package Name") or ""
+    detail0 = "  ".join("%s: %s" % (l, info[l]) for l in LABELS if info.get(l))
+    builds.append({"version": info.get("Version") or "?", "type": info.get("Type") or "",
+                   "file": (pkg + ".zip") if pkg else "", "url": links[0] if links else None,
+                   "cands": links, "exact": bool(links), "verified": False, "detail": detail0})
+    cod = info.get("Codename")
+    if cod:
+        have = {b["version"] for b in builds}
+        try:
+            for r in official_builds(cod):
+                v = r["version"]
+                det = ("Versao: %s\nArquivo: %s\nRegioes: %s\n\nLINK OFICIAL VERIFICADO - pode baixar."
+                       % (v, r["file"], r["region"]))
+                if v in have:
+                    for b in builds:
+                        if b["version"] == v:
+                            b.update(url=r["url"], cands=[r["url"]], exact=True, verified=True, detail=det)
+                else:
+                    builds.append({"version": v, "type": "", "file": r["file"], "url": r["url"],
+                                   "cands": [r["url"]], "exact": True, "verified": True, "detail": det})
+                    have.add(v)
+        except Exception:
+            pass
+        try:
+            files, _ = fwd_versions(cod)
+            for f in files:
+                version, ts = parse_fname(f, cod)
+                if version in have:
+                    continue
+                urls = resolve_package(f) if ts else []
+                det = ("Versao: %s\nArquivo: %s\n\n" % (version, f) +
+                       ("Links reconstruidos (NAO verificados) - teste; AccessDenied/404 = "
+                        "build nao publica no CDN oficial." if urls else
+                        "Nome com data curta: sem como reconstruir a URL oficial."))
+                builds.append({"version": version, "type": "", "file": f,
+                               "url": (urls[0] if urls else None), "cands": urls,
+                               "exact": False, "verified": False, "detail": det})
+                have.add(version)
+        except Exception:
+            pass
+    builds.sort(key=lambda b: b["version"], reverse=True)
+    return builds, info
+
+
+# ============================ Marcas ============================
+BRANDS = [
+    {"id": "realme", "label": "Realme / Oppo / OnePlus", "ready": True,
+     "devices": realme_devices, "builds": realme_get_builds},
+    {"id": "xiaomi", "label": "Xiaomi / Redmi / POCO", "ready": True,
+     "devices": xiaomi_devices, "builds": xiaomi_get_builds},
+    {"id": "samsung", "label": "Samsung (em breve)", "ready": False},
+    {"id": "pixel", "label": "Google Pixel (em breve)", "ready": False},
+    {"id": "motorola", "label": "Motorola (em breve)", "ready": False},
+]
+
+
+# ============================ i18n ============================
+def detect_lang():
+    code = ""
+    for getter in (lambda: locale.getlocale()[0], lambda: locale.getdefaultlocale()[0]):
+        try:
+            code = (getter() or "")
+            if code:
+                break
+        except Exception:
+            code = ""
+    code = (code or os.environ.get("LANG", "")).lower()
+    if "portug" in code or code.startswith("pt"):
+        return "pt"
+    if "span" in code or "espa" in code or code.startswith("es"):
+        return "es"
+    return "en"
+
+
+T = {
+    "pt": {
+        "slogan": "Firmware oficial, direto na bancada.",
+        "search": "Buscar modelo:", "brand": "Marca:", "lang": "Idioma:",
+        "lists": "Listas", "manual": "Manual", "update": "Buscar update",
+        "models": "MODELOS", "versions": "VERSOES  (clique para ver os links)",
+        "details": "DETALHES", "links": "LINKS PARA COPIAR / BAIXAR",
+        "download": "Baixar", "open": "Abrir", "copy": "Copiar",
+        "loading_cat": "Carregando catalogo...", "ready_models": "%d modelos. Selecione um.",
+        "reading": "Lendo %s ...", "found": "%d versao(oes)  -  %d com link oficial verificado.",
+        "loader_title": "Diagnosticando o aparelho...", "loader_sub": "montando todos os links possiveis...",
+        "soon": "Marca em breve. Por enquanto: Realme e Xiaomi.",
+        "up_to_date": "Voce ja esta na versao mais recente (v%s).",
+        "new_version": "Nova versao disponivel: v%s",
+    },
+    "en": {
+        "slogan": "Official firmware, straight to your bench.",
+        "search": "Search model:", "brand": "Brand:", "lang": "Language:",
+        "lists": "Lists", "manual": "Manual", "update": "Check update",
+        "models": "MODELS", "versions": "VERSIONS  (click to see links)",
+        "details": "DETAILS", "links": "LINKS TO COPY / DOWNLOAD",
+        "download": "Download", "open": "Open", "copy": "Copy",
+        "loading_cat": "Loading catalog...", "ready_models": "%d models. Pick one.",
+        "reading": "Reading %s ...", "found": "%d version(s)  -  %d with verified official link.",
+        "loader_title": "Diagnosing the device...", "loader_sub": "building every possible link...",
+        "soon": "Brand coming soon. For now: Realme and Xiaomi.",
+        "up_to_date": "You are on the latest version (v%s).",
+        "new_version": "New version available: v%s",
+    },
+    "es": {
+        "slogan": "Firmware oficial, directo a tu banco.",
+        "search": "Buscar modelo:", "brand": "Marca:", "lang": "Idioma:",
+        "lists": "Listas", "manual": "Manual", "update": "Buscar update",
+        "models": "MODELOS", "versions": "VERSIONES  (clic para ver los enlaces)",
+        "details": "DETALLES", "links": "ENLACES PARA COPIAR / DESCARGAR",
+        "download": "Descargar", "open": "Abrir", "copy": "Copiar",
+        "loading_cat": "Cargando catalogo...", "ready_models": "%d modelos. Elige uno.",
+        "reading": "Leyendo %s ...", "found": "%d version(es)  -  %d con enlace oficial verificado.",
+        "loader_title": "Diagnosticando el dispositivo...", "loader_sub": "armando todos los enlaces posibles...",
+        "soon": "Marca pronto. Por ahora: Realme y Xiaomi.",
+        "up_to_date": "Ya tienes la ultima version (v%s).",
+        "new_version": "Nueva version disponible: v%s",
+    },
+}
+
+PHRASES = {
+    "pt": [
+        "Caiu na privada mas foi so um segundinho, da pra salvar?",
+        "Nao molhou nao, so caiu dentro da piscina.",
+        "Tava carregando e explodiu sozinho, eu nem tava usando.",
+        "Formata ai mas nao apaga minhas fotos nem o whatsapp.",
+        "So esquenta quando eu falo com a minha sogra.",
+        "Coloquei no arroz mas acho que botei pouco arroz.",
+        "Meu neto mexeu e agora so abre de cabeca pra baixo.",
+        "Antes funcionava, so da problema depois que eu mexo.",
+        "A bateria vicia? entao boto no congelador de vez em quando.",
+        "Nao sei a senha, mas o aparelho e meu, pode confiar.",
+    ],
+    "en": [
+        "It fell in the toilet but just for a second, can you save it?",
+        "It didn't get wet, it only fell in the pool.",
+        "It exploded while charging, I wasn't even using it.",
+        "Wipe it but don't delete my photos or WhatsApp.",
+        "It only heats up when I call my mother-in-law.",
+        "I put it in rice but maybe not enough rice.",
+        "It worked before, it only breaks after I touch it.",
+        "I don't know the password, but the phone is mine, trust me.",
+    ],
+    "es": [
+        "Se cayo al inodoro pero solo un segundito, se salva?",
+        "No se mojo, solo se cayo a la piscina.",
+        "Exploto cargando, ni lo estaba usando.",
+        "Formatealo pero no borres mis fotos ni el whatsapp.",
+        "Solo se calienta cuando hablo con mi suegra.",
+        "Lo puse en arroz pero quiza puse poco arroz.",
+        "Antes andaba, solo falla despues de que lo toco.",
+        "No se la contrasena, pero el telefono es mio, confia.",
+    ],
+}
+ICONS = ["\U0001F527", "\U0001F4F1", "\U0001F50B", "⚡", "\U0001F4A7",
+         "\U0001F9F0", "\U0001F50C", "\U0001FA79", "\U0001F6E0", "\U0001F4F6"]
+
+
 # ============================ tema ============================
-C_TOP = (16, 20, 60)      # azul profundo
-C_MID = (74, 32, 120)     # roxo
-C_BOT = (170, 48, 120)    # rosa
-CARD = "#1b1a38"
-GLASS = "#232147"
-FIELD = "#2b2a52"
-TXT = "#eceaff"
-SUB = "#b9b4e6"
-BORDER = "#4b3f86"
-OK = "#49e3a5"            # oficial verificado
-WARN = "#ffcf6b"          # tentativa
-MUTE = "#8b86b8"          # sem link
-ACC_DL = "#6c5ce7"        # roxo
-ACC_OP = "#d14bd4"        # rosa
-ACC_CP = "#4b86e0"        # azul
-ACC_SOFT = "#39356d"
+C_TOP = (16, 20, 60); C_MID = (74, 32, 120); C_BOT = (170, 48, 120)
+CARD = "#1b1a38"; GLASS = "#232147"; FIELD = "#2b2a52"; TXT = "#eceaff"
+SUB = "#b9b4e6"; BORDER = "#4b3f86"; OK = "#49e3a5"; WARN = "#ffcf6b"; MUTE = "#8b86b8"
+ACC_DL = "#6c5ce7"; ACC_OP = "#d14bd4"; ACC_CP = "#4b86e0"; ACC_SOFT = "#39356d"
 
 
 def _hex(rgb):
     return "#%02x%02x%02x" % rgb
 
 
-# frases "sem pe nem cabeca" de cliente de assistencia tecnica
-PHRASES = [
-    "Caiu na privada mas foi so um segundinho, da pra salvar?",
-    "Nao molhou nao, so caiu dentro da piscina.",
-    "Tava carregando e explodiu sozinho, eu nem tava usando.",
-    "A tela quebrou sozinha dentro do bolso, juro.",
-    "Formata ai mas nao apaga minhas fotos nem o whatsapp.",
-    "O carregador e de outro celular mas sempre funcionou.",
-    "So esquenta quando eu falo com a minha sogra.",
-    "Coloquei no arroz mas acho que botei pouco arroz.",
-    "Meu neto mexeu e agora so abre de cabeca pra baixo.",
-    "Bateu numa pedra mas a culpa com certeza e da bateria.",
-    "Faz um precinho que eu indico pra loja toda.",
-    "Pode ser rapido? vim de longe e preciso dele agora.",
-    "Deixei no sol pra secar depois que caiu na chuva.",
-    "O moco disse que e virus de corrente do whatsapp.",
-    "Meu filho jogou no chao de proposito sem querer.",
-    "Antes funcionava, so da problema depois que eu mexo.",
-    "Comprei na feira e veio com a conta de outra pessoa.",
-    "A bateria vicia? entao boto no congelador de vez em quando.",
-    "Sumiu da mesa sozinho, acho que foi a atualizacao.",
-    "Nao sei a senha, mas o aparelho e meu, pode confiar.",
-]
-ICONS = ["\U0001F527", "\U0001F4F1", "\U0001F50B", "⚡", "\U0001F4A7",
-         "\U0001F9F0", "\U0001F50C", "\U0001FA79", "\U0001F6E0", "\U0001F4F6"]
-
-
 # ============================ GUI ============================
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("RealmeFW  v%s  -  Firmwares (link oficial)" % updater.APP_VERSION)
-        self.geometry("960x680")
-        self.minsize(860, 600)
+        self.lang = detect_lang()
+        self.title("Download Firm  v%s  -  %s" % (updater.APP_VERSION, self.t("slogan")))
+        self.geometry("980x700")
+        self.minsize(880, 620)
         try:
             self.attributes("-alpha", 0.975)
         except tk.TclError:
             pass
-        self.catalog = []
+        self.brand = BRANDS[0]
+        self.devices = []
         self.filtered = []
-        self.current = None
         self.builds = []
         self._win = None
         self._load_job = None
         self._style()
         self._build()
-        self.after(80, self._load_catalog_async)
+        self.after(80, self._load_devices_async)
         self.after(2500, lambda: self._check_update(manual=False))
+
+    def t(self, key, *args):
+        s = T.get(self.lang, T["en"]).get(key) or T["en"].get(key, key)
+        return (s % args) if args else s
 
     # ---------- estilo ----------
     def _style(self):
@@ -293,116 +504,107 @@ class App(tk.Tk):
         fam = "Segoe UI"
         st.configure(".", background=GLASS, foreground=TXT, fieldbackground=FIELD,
                      bordercolor=BORDER, lightcolor=GLASS, darkcolor=GLASS, font=(fam, 10))
-        st.configure("Glass.TFrame", background=GLASS)
-        st.configure("Card.TFrame", background=CARD)
+        for n, bg in [("Glass.TFrame", GLASS), ("Card.TFrame", CARD)]:
+            st.configure(n, background=bg)
         st.configure("TLabel", background=GLASS, foreground=TXT)
         st.configure("Card.TLabel", background=CARD, foreground=TXT)
-        st.configure("Title.TLabel", background=CARD, foreground="#ffffff", font=(fam, 16, "bold"))
+        st.configure("Title.TLabel", background=CARD, foreground="#ffffff", font=(fam, 17, "bold"))
+        st.configure("Slogan.TLabel", background=CARD, foreground="#d9c9ff", font=(fam, 9, "italic"))
         st.configure("Sub.TLabel", background=CARD, foreground=SUB, font=(fam, 9))
         st.configure("Head.TLabel", background=GLASS, foreground=SUB, font=(fam, 9, "bold"))
-        st.configure("TEntry", fieldbackground=FIELD, foreground=TXT, insertcolor=TXT,
-                     bordercolor=BORDER, padding=6)
+        st.configure("TEntry", fieldbackground=FIELD, foreground=TXT, insertcolor=TXT, bordercolor=BORDER, padding=6)
+        st.configure("TCombobox", fieldbackground=FIELD, background=FIELD, foreground=TXT, arrowcolor=TXT, padding=4)
+        st.map("TCombobox", fieldbackground=[("readonly", FIELD)], foreground=[("readonly", TXT)])
         st.configure("TPanedwindow", background=GLASS)
-        st.configure("Sash", background=BORDER, gripcount=0)
 
-        def mkbtn(name, bg, hover):
+        def mk(name, bg, hover):
             st.configure(name, background=bg, foreground="#ffffff", borderwidth=0,
                          focusthickness=0, padding=(12, 9), font=(fam, 10, "bold"))
-            st.map(name, background=[("active", hover), ("pressed", hover)],
-                   foreground=[("disabled", SUB)])
-        mkbtn("Dl.TButton", ACC_DL, "#8a7bff")
-        mkbtn("Open.TButton", ACC_OP, "#ea68ec")
-        mkbtn("Copy.TButton", ACC_CP, "#6ea6f2")
-        mkbtn("Soft.TButton", ACC_SOFT, "#4a4588")
+            st.map(name, background=[("active", hover), ("pressed", hover)], foreground=[("disabled", SUB)])
+        mk("Dl.TButton", ACC_DL, "#8a7bff"); mk("Open.TButton", ACC_OP, "#ea68ec")
+        mk("Copy.TButton", ACC_CP, "#6ea6f2"); mk("Soft.TButton", ACC_SOFT, "#4a4588")
 
     # ---------- layout ----------
     def _build(self):
         self.bg = tk.Canvas(self, highlightthickness=0, bd=0)
         self.bg.pack(fill="both", expand=True)
         self.bg.bind("<Configure>", self._on_resize)
-
-        root = ttk.Frame(self.bg, style="Glass.TFrame", padding=0)
+        root = ttk.Frame(self.bg, style="Glass.TFrame")
         self._win = self.bg.create_window(16, 16, anchor="nw", window=root)
 
-        # cabecalho (card)
-        header = ttk.Frame(root, style="Card.TFrame", padding=(16, 12))
+        header = ttk.Frame(root, style="Card.TFrame", padding=(16, 10))
         header.pack(fill="x")
-        ttk.Label(header, text="◆  RealmeFW", style="Title.TLabel").pack(side="left")
-        ttk.Label(header, text="link oficial da Realme  •  azul · roxo · rosa",
-                  style="Sub.TLabel").pack(side="left", padx=12)
-        ttk.Button(header, text="☰ Manual", style="Soft.TButton",
-                   command=self._manual).pack(side="right")
-        ttk.Button(header, text="⟳ Listas", style="Soft.TButton",
-                   command=self._update_async).pack(side="right", padx=8)
-        self.btn_upd = ttk.Button(header, text="⬆ Buscar update", style="Soft.TButton",
+        left = ttk.Frame(header, style="Card.TFrame"); left.pack(side="left")
+        ttk.Label(left, text="◆  Download Firm", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(left, text=self.t("slogan") + "   •   beta", style="Slogan.TLabel").pack(anchor="w")
+        self.btn_upd = ttk.Button(header, text="⬆ " + self.t("update"), style="Soft.TButton",
                                   command=lambda: self._check_update(manual=True))
-        self.btn_upd.pack(side="right", padx=(0, 8))
+        self.btn_upd.pack(side="right")
+        ttk.Button(header, text="☰ " + self.t("manual"), style="Soft.TButton",
+                   command=self._manual).pack(side="right", padx=8)
+        ttk.Button(header, text="⟳ " + self.t("lists"), style="Soft.TButton",
+                   command=self._refresh_sources).pack(side="right")
 
-        # busca
-        sb = ttk.Frame(root, style="Glass.TFrame", padding=(2, 10))
-        sb.pack(fill="x")
-        ttk.Label(sb, text="⌕", style="Head.TLabel", font=("Segoe UI", 13)).pack(side="left", padx=(4, 4))
-        self.q = ttk.Entry(sb)
-        self.q.pack(side="left", fill="x", expand=True)
+        bar = ttk.Frame(root, style="Glass.TFrame", padding=(2, 10)); bar.pack(fill="x")
+        ttk.Label(bar, text=self.t("brand"), style="Head.TLabel").pack(side="left", padx=(2, 4))
+        self.cbo_brand = ttk.Combobox(bar, state="readonly", width=24,
+                                      values=[b["label"] for b in BRANDS])
+        self.cbo_brand.current(0)
+        self.cbo_brand.pack(side="left")
+        self.cbo_brand.bind("<<ComboboxSelected>>", self._on_brand)
+        ttk.Label(bar, text="   " + self.t("lang"), style="Head.TLabel").pack(side="left", padx=(8, 4))
+        self.cbo_lang = ttk.Combobox(bar, state="readonly", width=6, values=["pt", "en", "es"])
+        self.cbo_lang.set(self.lang)
+        self.cbo_lang.pack(side="left")
+        self.cbo_lang.bind("<<ComboboxSelected>>", self._on_lang)
+        ttk.Label(bar, text="   ⌕", style="Head.TLabel", font=("Segoe UI", 13)).pack(side="left", padx=(8, 2))
+        self.q = ttk.Entry(bar); self.q.pack(side="left", fill="x", expand=True)
         self.q.bind("<KeyRelease>", lambda e: self._filter())
-        self.q.insert(0, "")
 
-        # corpo: modelos | (versoes/detalhes)
-        body = ttk.Frame(root, style="Glass.TFrame")
-        body.pack(fill="both", expand=True)
-
-        left = ttk.Frame(body, style="Glass.TFrame")
-        left.pack(side="left", fill="y")
-        ttk.Label(left, text="MODELOS", style="Head.TLabel").pack(anchor="w", pady=(2, 4))
-        self.lst = tk.Listbox(left, width=26, activestyle="none", exportselection=False,
-                              bg=FIELD, fg=TXT, bd=0, highlightthickness=1,
-                              highlightbackground=BORDER, selectbackground=ACC_DL,
-                              selectforeground="#ffffff", font=("Segoe UI", 10))
+        body = ttk.Frame(root, style="Glass.TFrame"); body.pack(fill="both", expand=True)
+        lf = ttk.Frame(body, style="Glass.TFrame"); lf.pack(side="left", fill="y")
+        self.lbl_models = ttk.Label(lf, text=self.t("models"), style="Head.TLabel")
+        self.lbl_models.pack(anchor="w", pady=(2, 4))
+        self.lst = tk.Listbox(lf, width=28, activestyle="none", exportselection=False, bg=FIELD, fg=TXT,
+                              bd=0, highlightthickness=1, highlightbackground=BORDER,
+                              selectbackground=ACC_DL, selectforeground="#fff", font=("Segoe UI", 10))
         self.lst.pack(fill="y", expand=True)
         self.lst.bind("<<ListboxSelect>>", self._on_model_select)
 
-        right = ttk.Panedwindow(body, orient="vertical")
-        right.pack(side="left", fill="both", expand=True, padx=(12, 0))
-
-        vfr = ttk.Frame(right, style="Glass.TFrame")
-        ttk.Label(vfr, text="VERSOES  (clique para ver os links)", style="Head.TLabel").pack(anchor="w", pady=(0, 4))
-        self.vers = tk.Listbox(vfr, activestyle="none", exportselection=False,
-                               bg=FIELD, fg=TXT, bd=0, highlightthickness=1,
-                               highlightbackground=BORDER, selectbackground="#352f68",
-                               selectforeground="#ffffff", font=("Consolas", 11), height=10)
+        pw = ttk.Panedwindow(body, orient="vertical"); pw.pack(side="left", fill="both", expand=True, padx=(12, 0))
+        vfr = ttk.Frame(pw, style="Glass.TFrame")
+        self.lbl_vers = ttk.Label(vfr, text=self.t("versions"), style="Head.TLabel")
+        self.lbl_vers.pack(anchor="w", pady=(0, 4))
+        self.vers = tk.Listbox(vfr, activestyle="none", exportselection=False, bg=FIELD, fg=TXT, bd=0,
+                               highlightthickness=1, highlightbackground=BORDER, selectbackground="#352f68",
+                               selectforeground="#fff", font=("Consolas", 11), height=10)
         self.vers.pack(fill="both", expand=True)
         self.vers.bind("<<ListboxSelect>>", lambda e: self._show_selected())
-        right.add(vfr, weight=3)
-
-        dfr = ttk.Frame(right, style="Glass.TFrame")
-        ttk.Label(dfr, text="DETALHES", style="Head.TLabel").pack(anchor="w")
-        self.detail = tk.Text(dfr, height=5, wrap="word", bg=CARD, fg=SUB, bd=0,
-                              highlightthickness=1, highlightbackground=BORDER,
-                              font=("Consolas", 9), padx=8, pady=6)
+        pw.add(vfr, weight=3)
+        dfr = ttk.Frame(pw, style="Glass.TFrame")
+        self.lbl_det = ttk.Label(dfr, text=self.t("details"), style="Head.TLabel"); self.lbl_det.pack(anchor="w")
+        self.detail = tk.Text(dfr, height=5, wrap="word", bg=CARD, fg=SUB, bd=0, highlightthickness=1,
+                              highlightbackground=BORDER, font=("Consolas", 9), padx=8, pady=6)
         self.detail.configure(state="disabled")
         self.detail.pack(fill="both", expand=True, pady=(4, 0))
-        right.add(dfr, weight=1)
+        pw.add(dfr, weight=1)
 
-        # painel de links
-        lp = ttk.Frame(root, style="Card.TFrame", padding=(12, 10))
-        lp.pack(fill="x", pady=(10, 0))
-        ttk.Label(lp, text="LINKS PARA COPIAR / BAIXAR", style="Sub.TLabel").pack(anchor="w")
-        self.cand = tk.Listbox(lp, height=3, activestyle="none", exportselection=False,
-                               bg=FIELD, fg=TXT, bd=0, highlightthickness=1,
-                               highlightbackground=BORDER, selectbackground=ACC_DL,
-                               selectforeground="#ffffff", font=("Consolas", 9))
-        self.cand.pack(fill="x", pady=(4, 6))
-        self.cand.bind("<<ListboxSelect>>", lambda e: self._sync_link())
-        self.link = ttk.Entry(lp)
-        self.link.pack(fill="x")
-        row = ttk.Frame(lp, style="Card.TFrame")
-        row.pack(fill="x", pady=(8, 0))
-        ttk.Button(row, text="⬇  Baixar", style="Dl.TButton", command=self._download).pack(side="left")
-        ttk.Button(row, text="↗  Abrir", style="Open.TButton", command=self._open).pack(side="left", padx=8)
-        ttk.Button(row, text="⧉  Copiar", style="Copy.TButton", command=self._copy).pack(side="left")
+        lp = ttk.Frame(root, style="Card.TFrame", padding=(12, 10)); lp.pack(fill="x", pady=(10, 0))
+        self.lbl_links = ttk.Label(lp, text=self.t("links"), style="Sub.TLabel"); self.lbl_links.pack(anchor="w")
+        self.cand = tk.Listbox(lp, height=3, activestyle="none", exportselection=False, bg=FIELD, fg=TXT, bd=0,
+                               highlightthickness=1, highlightbackground=BORDER, selectbackground=ACC_DL,
+                               selectforeground="#fff", font=("Consolas", 9))
+        self.cand.pack(fill="x", pady=(4, 6)); self.cand.bind("<<ListboxSelect>>", lambda e: self._sync_link())
+        self.link = ttk.Entry(lp); self.link.pack(fill="x")
+        row = ttk.Frame(lp, style="Card.TFrame"); row.pack(fill="x", pady=(8, 0))
+        self.b_dl = ttk.Button(row, text="⬇  " + self.t("download"), style="Dl.TButton", command=self._download)
+        self.b_dl.pack(side="left")
+        self.b_op = ttk.Button(row, text="↗  " + self.t("open"), style="Open.TButton", command=self._open)
+        self.b_op.pack(side="left", padx=8)
+        self.b_cp = ttk.Button(row, text="⧉  " + self.t("copy"), style="Copy.TButton", command=self._copy)
+        self.b_cp.pack(side="left")
 
-        self.status = tk.Label(self, text="", anchor="w", bg=CARD, fg=SUB,
-                               font=("Segoe UI", 9), padx=10, pady=4)
+        self.status = tk.Label(self, text="", anchor="w", bg=CARD, fg=SUB, font=("Segoe UI", 9), padx=10, pady=4)
         self.status.pack(fill="x", side="bottom")
 
     def _on_resize(self, e):
@@ -412,199 +614,135 @@ class App(tk.Tk):
             self.bg.itemconfig(self._win, width=max(e.width - 32, 100), height=max(e.height - 32, 100))
 
     def _draw_gradient(self, w, h):
-        c = self.bg
-        c.delete("grad")
+        c = self.bg; c.delete("grad")
         if w < 4 or h < 4:
             return
         for y in range(0, h, 2):
             t = y / max(h - 1, 1)
-            if t < 0.5:
-                t2, a, b = t / 0.5, C_TOP, C_MID
-            else:
-                t2, a, b = (t - 0.5) / 0.5, C_MID, C_BOT
+            a, b, t2 = (C_TOP, C_MID, t / 0.5) if t < 0.5 else (C_MID, C_BOT, (t - 0.5) / 0.5)
             col = _hex(tuple(int(a[i] + (b[i] - a[i]) * t2) for i in range(3)))
             c.create_line(0, y, w, y + 2, fill=col, tags="grad")
         c.tag_lower("grad")
 
-    # ---------- status ----------
-    def _set_status(self, t):
-        self.status.config(text=t)
+    def _set_status(self, s):
+        self.status.config(text=s)
 
-    # ---------- catalogo ----------
-    def _load_catalog_async(self):
-        self._set_status("Carregando catalogo...")
-        threading.Thread(target=self._load_catalog, daemon=True).start()
+    # ---------- idioma / marca ----------
+    def _on_lang(self, e=None):
+        self.lang = self.cbo_lang.get()
+        messagebox.showinfo("Download Firm", "Idioma: %s\n\nReabra o app para aplicar 100%%." % self.lang)
+        self.title("Download Firm  v%s  -  %s" % (updater.APP_VERSION, self.t("slogan")))
 
-    def _load_catalog(self):
+    def _on_brand(self, e=None):
+        self.brand = BRANDS[self.cbo_brand.current()]
+        if not self.brand.get("ready"):
+            self._set_status(self.t("soon"))
+            self.lst.delete(0, "end"); self.vers.delete(0, "end"); self._set_cands([])
+            return
+        self._load_devices_async()
+
+    # ---------- carregar aparelhos ----------
+    def _load_devices_async(self):
+        self._set_status(self.t("loading_cat"))
+        threading.Thread(target=self._load_devices, daemon=True).start()
+
+    def _load_devices(self):
         try:
-            self.catalog = load_catalog()
+            devs = self.brand["devices"]()
+            self.devices = devs
             self.after(0, self._filter)
-            self.after(0, lambda: self._set_status("%d modelos. Selecione um para ver as versoes." % len(self.catalog)))
+            self.after(0, lambda: self._set_status(self.t("ready_models", len(devs))))
         except Exception as e:
-            self.after(0, lambda: self._set_status("Erro ao carregar catalogo: %s" % e))
+            self.after(0, lambda: self._set_status("Erro: %s" % e))
 
-    def _update_async(self):
-        self._set_status("Atualizando listas...")
-
+    def _refresh_sources(self):
+        self._set_status("...")
         def work():
             try:
-                self.catalog = build_catalog()
-                try:
-                    load_official_csv(force=True)
-                except Exception:
-                    pass
+                if self.brand["id"] == "realme":
+                    load_catalog(force=True); load_official_csv(force=True)
+                elif self.brand["id"] == "xiaomi":
+                    _xiaomi_load(force=True)
+                self.devices = self.brand["devices"]()
                 self.after(0, self._filter)
-                self.after(0, lambda: self._set_status("Atualizado: %d modelos + catalogo oficial." % len(self.catalog)))
+                self.after(0, lambda: self._set_status(self.t("ready_models", len(self.devices))))
             except Exception as e:
                 self.after(0, lambda: self._set_status("Erro: %s" % e))
         threading.Thread(target=work, daemon=True).start()
 
     def _filter(self):
         term = self.q.get().strip().lower()
-        self.filtered = [d for d in self.catalog
-                         if not term or term in d["name"].lower() or term in d["slug"].lower()]
+        self.filtered = [d for d in self.devices
+                         if not term or term in d["name"].lower() or term in str(d.get("codename", d.get("slug", ""))).lower()]
         self.lst.delete(0, "end")
         for d in self.filtered[:400]:
             self.lst.insert("end", "  " + d["name"])
 
-    # ---------- selecao de modelo (auto) ----------
+    # ---------- selecao -> builds ----------
     def _on_model_select(self, e=None):
         if self._load_job:
             self.after_cancel(self._load_job)
-        self._load_job = self.after(250, self._load_device_async)
+        self._load_job = self.after(250, self._load_builds_async)
 
-    def _load_device_async(self):
+    def _load_builds_async(self):
         self._load_job = None
         sel = self.lst.curselection()
         if not sel:
             return
         dev = self.filtered[sel[0]]
-        self._set_status("Lendo %s ..." % dev["name"])
-        self.vers.delete(0, "end")
-        self._set_cands([])
+        self._set_status(self.t("reading", dev["name"]))
+        self.vers.delete(0, "end"); self._set_cands([])
         self._show_loader()
+        brand = self.brand
 
         def work():
             try:
-                info = parse_device(dev["url"])
-                self.after(0, lambda: self._fill_device(dev, info))
+                builds, _meta = brand["builds"](dev)
+                self.after(0, lambda: self._fill_builds(builds))
             except Exception as e:
                 self.after(0, self._hide_loader)
                 self.after(0, lambda: self._set_status("Erro: %s" % e))
         threading.Thread(target=work, daemon=True).start()
 
-    def _fill_device(self, dev, info):
-        self.current = info
-        links = info.get("links") or []
-        pkg = info.get("Package Name") or ""
-        self.builds = [{
-            "version": info.get("Version") or "?", "type": info.get("Type") or "",
-            "size": info.get("Size") or "", "file": (pkg + ".zip") if pkg else "",
-            "region": "", "url": links[0] if links else None, "cands": links,
-            "exact": bool(links), "verified": False, "src": "oficial",
-        }]
+    def _fill_builds(self, builds):
+        self.builds = builds
+        self._hide_loader()
         self._refresh_builds(select=0)
-        self._set_status("Lido %s. Buscando versoes e links oficiais..." % dev["name"])
-        cod = info.get("Codename")
-        if cod:
-            threading.Thread(target=self._discover, args=(cod,), daemon=True).start()
-        else:
-            self._hide_loader()
+        nv = sum(1 for b in builds if b.get("verified"))
+        self._set_status(self.t("found", len(builds), nv))
 
-    def _discover(self, codename):
-        official, files = [], []
-        try:
-            official = official_builds(codename)
-        except Exception:
-            pass
-        try:
-            files, _ = fwd_versions(codename)
-        except Exception:
-            pass
-
-        def apply():
-            have = {b["version"] for b in self.builds}
-            for r in official:
-                v = r["version"]
-                if v in have:
-                    for b in self.builds:
-                        if b["version"] == v:
-                            b.update(url=r["url"], cands=[r["url"]], exact=True,
-                                     verified=True, region=r["region"], file=b["file"] or r["file"])
-                else:
-                    self.builds.append({"version": v, "type": "", "size": "", "file": r["file"],
-                                        "region": r["region"], "url": r["url"], "cands": [r["url"]],
-                                        "exact": True, "verified": True, "src": "csv"})
-                    have.add(v)
-            for f in files:
-                version, ts = parse_fname(f, codename)
-                if version in have:
-                    for b in self.builds:
-                        if b["version"] == version and not b["file"]:
-                            b["file"] = f
-                    continue
-                urls = resolve_package(f) if ts else []
-                self.builds.append({"version": version, "type": "", "size": "", "file": f,
-                                    "region": "", "url": (urls[0] if urls else None), "cands": urls,
-                                    "exact": False, "verified": False, "src": "repo"})
-                have.add(version)
-            self.builds.sort(key=lambda b: b["version"], reverse=True)
-            self._refresh_builds(select=0)
-            nv = sum(1 for b in self.builds if b.get("verified"))
-            self._hide_loader()
-            self._set_status("%d versao(oes)  •  %d com link OFICIAL verificado." % (len(self.builds), nv))
-        self.after(0, apply)
-
-    # ---------- render versoes ----------
     @staticmethod
     def _tag(b):
         if b.get("verified"):
             return "oficial OK", OK
-        if b["url"] and b["exact"]:
+        if b.get("url") and b.get("exact"):
             return "oficial", OK
-        if b["url"]:
+        if b.get("url"):
             return "tentativa", WARN
         return "sem link", MUTE
 
     def _refresh_builds(self, select=None):
         self.vers.delete(0, "end")
-        for idx, b in enumerate(self.builds):
+        for i, b in enumerate(self.builds):
             tag, col = self._tag(b)
             extra = ("  " + b["type"]) if b.get("type") else ""
-            self.vers.insert("end", f"  {b['version']:<12}  [{tag}]{extra}")
-            self.vers.itemconfig(idx, foreground=col)
-        # altura ajustavel a quantidade (entre 6 e 20)
+            self.vers.insert("end", f"  {b['version']:<14}  [{tag}]{extra}")
+            self.vers.itemconfig(i, foreground=col)
         self.vers.config(height=min(max(len(self.builds), 6), 20))
         if select is not None and self.builds:
-            self.vers.selection_clear(0, "end")
-            self.vers.selection_set(select)
-            self._show_selected()
+            self.vers.selection_clear(0, "end"); self.vers.selection_set(select); self._show_selected()
 
     def _show_selected(self):
         s = self.vers.curselection()
         if not s or not self.builds:
             return
         b = self.builds[s[0]]
-        info = self.current or {}
         self.detail.config(state="normal"); self.detail.delete("1.0", "end")
-        if b.get("verified"):
-            self.detail.insert("end", f"Versao: {b['version']}    Arquivo: {b['file']}\n")
-            if b.get("region"):
-                self.detail.insert("end", f"Regioes: {b['region']}\n")
-            self.detail.insert("end", "LINK OFICIAL VERIFICADO - pode baixar.")
-        elif b["src"] == "oficial":
-            self.detail.insert("end", "  ".join(f"{lab}: {info[lab]}" for lab in LABELS if info.get(lab)))
-        elif b["url"]:
-            self.detail.insert("end", f"Versao: {b['version']}    Arquivo: {b['file']}\n")
-            self.detail.insert("end", "Links reconstruidos do nome (NAO verificados). Selecione um abaixo "
-                                      "e teste; AccessDenied/404 = build nao publica no CDN oficial.")
-        else:
-            self.detail.insert("end", f"Versao: {b['version']}    Arquivo: {b['file']}\n")
-            self.detail.insert("end", "Nome com data curta: sem como reconstruir a URL oficial.")
+        self.detail.insert("end", b.get("detail") or "")
         self.detail.config(state="disabled")
         self._set_cands(b.get("cands") or ([b["url"]] if b.get("url") else []))
 
-    # ---------- painel de links ----------
+    # ---------- links ----------
     def _set_cands(self, urls):
         self.cand.delete(0, "end")
         for u in urls:
@@ -614,112 +752,95 @@ class App(tk.Tk):
         self._sync_link()
 
     def _sync_link(self):
-        self.link.delete(0, "end")
-        self.link.insert(0, self._current_url())
+        self.link.delete(0, "end"); self.link.insert(0, self._cur())
 
-    def _current_url(self):
+    def _cur(self):
         s = self.cand.curselection()
         if s:
             return self.cand.get(s[0]).strip()
-        if self.cand.size():
-            return self.cand.get(0).strip()
-        return ""
+        return self.cand.get(0).strip() if self.cand.size() else ""
 
     def _copy(self):
-        u = self._current_url()
+        u = self._cur()
         if u:
-            self.clipboard_clear(); self.clipboard_append(u)
-            self._set_status("Link copiado: " + u)
+            self.clipboard_clear(); self.clipboard_append(u); self._set_status("Link: " + u)
 
     def _open(self):
-        u = self._current_url()
+        u = self._cur()
         if u:
-            webbrowser.open_new_tab(u); self._set_status("Aberto no navegador: " + u)
+            webbrowser.open_new_tab(u); self._set_status("-> " + u)
 
     def _download(self):
-        u = self._current_url()
+        u = self._cur()
         if u:
-            webbrowser.open_new_tab(u); self._set_status("Download iniciado no navegador padrao: " + u)
+            webbrowser.open_new_tab(u); self._set_status("Download: " + u)
 
-    # ---------- atualizacao do app ----------
+    # ---------- update do app ----------
     def _check_update(self, manual=False):
         if manual:
-            self._set_status("Verificando atualizacoes...")
-
+            self._set_status("...")
         def work():
             info = updater.check_update()
-            self.after(0, lambda: self._on_update_info(info, manual))
+            self.after(0, lambda: self._on_upd(info, manual))
         threading.Thread(target=work, daemon=True).start()
 
-    def _on_update_info(self, info, manual):
+    def _on_upd(self, info, manual):
         if info.get("error"):
             if manual:
                 self._set_status("Update: " + info["error"])
             return
         if info.get("_newer"):
             try:
-                self.btn_upd.config(text="⬆ Atualizar! (v%s)" % info.get("version"))
+                self.btn_upd.config(text="⬆ v%s!" % info.get("version"))
             except Exception:
                 pass
-            self._set_status("Nova versao disponivel: v%s" % info.get("version"))
-            if manual or True:
-                self._update_dialog(info)
+            self._set_status(self.t("new_version", info.get("version")))
+            self._update_dialog(info)
         elif manual:
-            self._set_status("Voce ja esta na versao mais recente (v%s)." % updater.APP_VERSION)
+            self._set_status(self.t("up_to_date", updater.APP_VERSION))
 
     def _update_dialog(self, info):
-        win = tk.Toplevel(self); win.title("Atualizacao disponivel"); win.geometry("560x380")
-        win.configure(bg=CARD)
-        tk.Label(win, text="⬆  Nova versao v%s" % info.get("version"), bg=CARD, fg=TXT,
+        win = tk.Toplevel(self); win.title("Update"); win.geometry("560x380"); win.configure(bg=CARD)
+        tk.Label(win, text="⬆  v%s" % info.get("version"), bg=CARD, fg=TXT,
                  font=("Segoe UI", 15, "bold")).pack(anchor="w", padx=14, pady=(14, 2))
-        tk.Label(win, text="Voce tem a v%s" % updater.APP_VERSION, bg=CARD, fg=SUB,
+        tk.Label(win, text="atual: v%s" % updater.APP_VERSION, bg=CARD, fg=SUB,
                  font=("Segoe UI", 9)).pack(anchor="w", padx=14)
-        notes = tk.Text(win, height=10, wrap="word", bg=FIELD, fg=TXT, bd=0,
-                        highlightthickness=1, highlightbackground=BORDER, padx=8, pady=6)
+        notes = tk.Text(win, height=10, wrap="word", bg=FIELD, fg=TXT, bd=0, highlightthickness=1,
+                        highlightbackground=BORDER, padx=8, pady=6)
         notes.pack(fill="both", expand=True, padx=14, pady=10)
-        notes.insert("1.0", info.get("notes") or "Melhorias e correcoes.")
-        notes.config(state="disabled")
-        tk.Label(win, text="O download e verificado por SHA-256 antes de instalar.",
-                 bg=CARD, fg=MUTE, font=("Segoe UI", 8)).pack(anchor="w", padx=14)
+        notes.insert("1.0", info.get("notes") or ""); notes.config(state="disabled")
+        tk.Label(win, text="Verificado por SHA-256 antes de instalar.", bg=CARD, fg=MUTE,
+                 font=("Segoe UI", 8)).pack(anchor="w", padx=14)
         bf = ttk.Frame(win, style="Card.TFrame"); bf.pack(fill="x", padx=14, pady=(4, 12))
-        ttk.Button(bf, text="⬇ Baixar e instalar", style="Dl.TButton",
+        ttk.Button(bf, text="⬇ " + self.t("download"), style="Dl.TButton",
                    command=lambda: (win.destroy(), self._do_update(info))).pack(side="left")
-        ttk.Button(bf, text="Agora nao", style="Soft.TButton", command=win.destroy).pack(side="left", padx=8)
+        ttk.Button(bf, text="x", style="Soft.TButton", command=win.destroy).pack(side="left", padx=8)
 
     def _do_update(self, info):
-        prog = tk.Toplevel(self); prog.title("Baixando atualizacao"); prog.geometry("460x150")
-        prog.configure(bg=CARD)
-        lbl = tk.Label(prog, text="Baixando...", bg=CARD, fg=TXT, font=("Segoe UI", 11))
+        prog = tk.Toplevel(self); prog.title("Update"); prog.geometry("460x140"); prog.configure(bg=CARD)
+        lbl = tk.Label(prog, text="...", bg=CARD, fg=TXT, font=("Segoe UI", 11))
         lbl.pack(anchor="w", padx=16, pady=(18, 6))
-        bar = ttk.Progressbar(prog, mode="determinate", maximum=100)
-        bar.pack(fill="x", padx=16)
-        sub = tk.Label(prog, text="verificando integridade (SHA-256)...", bg=CARD, fg=MUTE,
-                       font=("Segoe UI", 8))
-        sub.pack(anchor="w", padx=16, pady=(6, 0))
+        bar = ttk.Progressbar(prog, mode="determinate", maximum=100); bar.pack(fill="x", padx=16)
 
         def progress(done, total):
             pct = (done * 100 / total) if total else 0
             self.after(0, lambda: (bar.config(value=pct),
-                                   lbl.config(text="Baixando...  %.1f MB%s" %
-                                              (done / 1e6, (" / %.1f MB" % (total / 1e6)) if total else ""))))
+                                   lbl.config(text="%.1f MB%s" % (done / 1e6,
+                                              (" / %.1f MB" % (total / 1e6)) if total else ""))))
 
         def work():
             try:
                 path = updater.download_update(info, progress)
             except Exception as e:
-                self.after(0, lambda: (prog.destroy(),
-                                       messagebox.showerror("Atualizacao", "Falhou:\n%s" % e)))
+                self.after(0, lambda: (prog.destroy(), messagebox.showerror("Update", "Falhou:\n%s" % e)))
                 return
 
             def done_ui():
                 prog.destroy()
-                if getattr(sys, "frozen", False) and path.lower().endswith(".exe") and \
-                        (info.get("type", "replace") == "replace"):
-                    updater.apply_update(path, sys.executable)
-                    self.destroy()
+                if getattr(sys, "frozen", False) and path.lower().endswith(".exe") and info.get("type", "replace") == "replace":
+                    updater.apply_update(path, sys.executable); self.destroy()
                 else:
-                    messagebox.showinfo("Atualizacao",
-                                        "Baixado e verificado:\n%s\n\nExecute para instalar." % path)
+                    messagebox.showinfo("Update", "Baixado e verificado:\n%s" % path)
                     try:
                         os.startfile(os.path.dirname(path))
                     except Exception:
@@ -727,7 +848,7 @@ class App(tk.Tk):
             self.after(0, done_ui)
         threading.Thread(target=work, daemon=True).start()
 
-    # ---------- tela de carregamento (tecnico) ----------
+    # ---------- tela de carregamento ----------
     def _show_loader(self):
         hj = getattr(self, "_hide_job", None)
         if hj:
@@ -737,61 +858,41 @@ class App(tk.Tk):
                 pass
             self._hide_job = None
         if getattr(self, "_overlay", None):
-            self._loader_t0 = time.time()
-            self._loading = True
+            self._loader_t0 = time.time(); self._loading = True
             return
-        ov = tk.Frame(self, bg=CARD)
-        ov.place(relx=0, rely=0, relwidth=1, relheight=1)
+        ov = tk.Frame(self, bg=CARD); ov.place(relx=0, rely=0, relwidth=1, relheight=1)
         self._overlay = ov
         card = tk.Frame(ov, bg=GLASS, highlightbackground=ACC_DL, highlightthickness=2)
         card.place(relx=0.5, rely=0.5, anchor="center", width=560, height=380)
         self._cv = tk.Canvas(card, width=190, height=190, bg=GLASS, highlightthickness=0)
         self._cv.pack(pady=(26, 4))
-        self._ltitle = tk.Label(card, text="\U0001FA79  Diagnosticando o aparelho...",
-                                bg=GLASS, fg=TXT, font=("Segoe UI", 16, "bold"))
-        self._ltitle.pack()
-        self._lphrase = tk.Label(card, text="", bg=GLASS, fg="#ffd98a",
-                                 font=("Segoe UI", 12, "italic"), wraplength=480, justify="center")
+        tk.Label(card, text="\U0001FA79  " + self.t("loader_title"), bg=GLASS, fg=TXT,
+                 font=("Segoe UI", 16, "bold")).pack()
+        self._lphrase = tk.Label(card, text="", bg=GLASS, fg="#ffd98a", font=("Segoe UI", 12, "italic"),
+                                 wraplength=480, justify="center")
         self._lphrase.pack(pady=(12, 0))
-        self._lsub = tk.Label(card, text="montando todos os links possiveis...",
-                              bg=GLASS, fg=MUTE, font=("Segoe UI", 9))
-        self._lsub.pack(pady=(16, 0))
-        self._loading = True
-        self._loader_t0 = time.time()
-        self._angle = 0
-        self._scan = 0
-        self._scandir = 1
-        self._next_phrase()
-        self._animate()
+        tk.Label(card, text=self.t("loader_sub"), bg=GLASS, fg=MUTE, font=("Segoe UI", 9)).pack(pady=(16, 0))
+        self._loading = True; self._loader_t0 = time.time(); self._angle = 0; self._scan = 0; self._scandir = 1
+        self._next_phrase(); self._animate()
 
     def _animate(self):
         if not getattr(self, "_loading", False) or not getattr(self, "_cv", None):
             return
-        c = self._cv
-        c.delete("all")
-        cx, cy = 95, 95
-        # corpo do celular
+        c = self._cv; c.delete("all"); cx, cy = 95, 95
         c.create_rectangle(cx - 30, cy - 52, cx + 30, cy + 52, outline="#8a7bff", width=3, fill="#201d44")
         c.create_rectangle(cx - 24, cy - 42, cx + 24, cy + 40, outline="#4b86e0", width=1, fill="#14122f")
-        c.create_line(cx - 6, cy - 47, cx + 6, cy - 47, fill="#8a7bff", width=2)
         c.create_oval(cx - 4, cy + 44, cx + 4, cy + 50, outline="#8a7bff")
-        # linha de scanner subindo/descendo
         y = (cy - 42) + (self._scan / 100.0) * 82
         c.create_line(cx - 24, y, cx + 24, y, fill="#49e3a5", width=2)
-        c.create_oval(cx - 26, y - 2, cx - 22, y + 2, fill="#49e3a5", outline="")
-        c.create_oval(cx + 22, y - 2, cx + 26, y + 2, fill="#49e3a5", outline="")
         self._scan += self._scandir * 5
         if self._scan >= 100 or self._scan <= 0:
-            self._scandir *= -1
-            self._scan = max(0, min(100, self._scan))
-        # anel giratorio multicolorido (azul->roxo->rosa)
+            self._scandir *= -1; self._scan = max(0, min(100, self._scan))
         for k in range(14):
             ang = self._angle + k * (360 / 14)
-            r1, r2 = 62, 76
-            x1 = cx + r1 * math.cos(math.radians(ang)); y1 = cy + r1 * math.sin(math.radians(ang))
-            x2 = cx + r2 * math.cos(math.radians(ang)); y2 = cy + r2 * math.sin(math.radians(ang))
-            t = k / 14.0
-            col = _hex((int(75 + 110 * t), int(90 - 40 * t), int(230 - 100 * t)))
+            x1 = cx + 62 * math.cos(math.radians(ang)); y1 = cy + 62 * math.sin(math.radians(ang))
+            x2 = cx + 76 * math.cos(math.radians(ang)); y2 = cy + 76 * math.sin(math.radians(ang))
+            tt = k / 14.0
+            col = _hex((int(75 + 110 * tt), int(90 - 40 * tt), int(230 - 100 * tt)))
             c.create_line(x1, y1, x2, y2, fill=col, width=4, capstyle="round")
         self._angle = (self._angle + 9) % 360
         self.after(55, self._animate)
@@ -799,20 +900,16 @@ class App(tk.Tk):
     def _next_phrase(self):
         if not getattr(self, "_loading", False):
             return
-        txt = random.choice(PHRASES)
-        ic = random.choice(ICONS)
-        self._lphrase.config(text=f'{ic}  "{txt}"')
+        ph = PHRASES.get(self.lang, PHRASES["en"])
+        self._lphrase.config(text='%s  "%s"' % (random.choice(ICONS), random.choice(ph)))
         self._phrase_job = self.after(2600, self._next_phrase)
 
     def _hide_loader(self):
         if not getattr(self, "_overlay", None):
             return
         elapsed = (time.time() - getattr(self, "_loader_t0", 0)) * 1000
-        remaining = int(max(0, 2000 - elapsed))
-        if remaining > 0:
-            self._hide_job = self.after(remaining, self._really_hide)
-        else:
-            self._really_hide()
+        rem = int(max(0, 1800 - elapsed))
+        self._hide_job = self.after(rem, self._really_hide) if rem > 0 else self._really_hide()
 
     def _really_hide(self):
         self._loading = False
@@ -824,25 +921,15 @@ class App(tk.Tk):
                 pass
         ov = getattr(self, "_overlay", None)
         if ov:
-            ov.destroy()
-            self._overlay = None
-            self._cv = None
+            ov.destroy(); self._overlay = None; self._cv = None
 
-    # ---------- modo manual ----------
+    # ---------- modo manual (Realme) ----------
     def _manual(self):
-        win = tk.Toplevel(self); win.title("Modo manual"); win.geometry("680x260")
-        win.configure(bg=CARD)
-        try:
-            win.attributes("-alpha", 0.98)
-        except tk.TclError:
-            pass
-        ttk.Label(win, text="Cole o nome do pacote ou do arquivo "
-                  "(ex.: Realme_C63_RMX3939_EX_15_C.13_..._SPD.zip):",
-                  style="Card.TLabel").pack(anchor="w", padx=10, pady=(10, 4))
+        win = tk.Toplevel(self); win.title("Manual"); win.geometry("680x260"); win.configure(bg=CARD)
+        tk.Label(win, text="Realme: cole o nome do pacote/arquivo (RMX...):", bg=CARD, fg=TXT).pack(anchor="w", padx=10, pady=(10, 4))
         e = ttk.Entry(win); e.pack(fill="x", padx=10)
-        out = tk.Listbox(win, bg=FIELD, fg=TXT, bd=0, highlightthickness=1,
-                         highlightbackground=BORDER, selectbackground=ACC_DL,
-                         selectforeground="#ffffff", font=("Consolas", 9))
+        out = tk.Listbox(win, bg=FIELD, fg=TXT, bd=0, highlightthickness=1, highlightbackground=BORDER,
+                         selectbackground=ACC_DL, selectforeground="#fff", font=("Consolas", 9))
         out.pack(fill="both", expand=True, padx=10, pady=8)
 
         def gen():
@@ -851,17 +938,14 @@ class App(tk.Tk):
             for c in cs:
                 out.insert("end", c)
             if not cs:
-                out.insert("end", "Nao consegui montar (preciso de codename RMXxxxx, versao e timestamp).")
+                out.insert("end", "Nao consegui montar (codename RMXxxxx + versao + timestamp).")
 
         def use():
-            s = out.curselection()
-            if s and out.get(s[0]).startswith("http"):
-                self._set_cands([out.get(i) for i in range(out.size()) if out.get(i).startswith("http")])
-                idx = [i for i in range(out.size()) if out.get(i).startswith("http")].index(s[0])
-                self.cand.selection_clear(0, "end"); self.cand.selection_set(idx); self._sync_link()
-                win.destroy()
+            urls = [out.get(i) for i in range(out.size()) if out.get(i).startswith("http")]
+            if urls:
+                self._set_cands(urls); win.destroy()
         bf = ttk.Frame(win, style="Card.TFrame"); bf.pack(fill="x", padx=10, pady=(0, 10))
-        ttk.Button(bf, text="⚙ Gerar link(s)", style="Dl.TButton", command=gen).pack(side="left")
+        ttk.Button(bf, text="⚙ Gerar", style="Dl.TButton", command=gen).pack(side="left")
         ttk.Button(bf, text="✔ Usar", style="Copy.TButton", command=use).pack(side="left", padx=8)
 
 

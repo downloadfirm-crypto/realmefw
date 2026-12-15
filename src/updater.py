@@ -19,8 +19,8 @@ CLI:
 import base64, hashlib, json, os, re, sys, tempfile
 import urllib.request, http.cookiejar
 
-APP_VERSION = "1.3.0"
-UA = "RealmeFW-Updater/1.0"
+APP_VERSION = "0.9.0-beta"
+UA = "DownloadFirm-Updater/1.0"
 
 # ---------- ofuscacao leve (COSMETICA) ----------
 _OBF_KEY = b"PlanetaSistemas#2026"

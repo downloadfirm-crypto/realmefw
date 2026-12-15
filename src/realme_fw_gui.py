@@ -945,9 +945,13 @@ class App(tk.Tk):
         def prog(done, total, speed):
             self._dl_set(done, total, speed)
 
+        def note(msg):
+            self.after(0, lambda: (self._dl_busy and getattr(self, "dl_info", None)
+                                   and self.dl_info.config(text=msg)))
+
         def work():
             try:
-                downloader.download(u, dest, progress=prog, cancel=lambda: self._dl_flag["v"])
+                downloader.download(u, dest, progress=prog, cancel=lambda: self._dl_flag["v"], note=note)
             except downloader.Cancelled:
                 self.after(0, lambda: self._dl_end("Download cancelado"))
                 return

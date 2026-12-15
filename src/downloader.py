@@ -20,9 +20,10 @@ import urllib.error
 UA = "DownloadFirm/1.0 (+https://github.com/downloadfirm-crypto/realmefw)"
 CHUNK = 256 * 1024          # 256 KiB por leitura
 TIMEOUT = 30
-MAX_CONN = 8                # conexoes paralelas maximas
-RETRIES = 12                # tentativas de reconexao por conexao
-BACKOFF = 2.0               # segundos base entre tentativas (cresce ate 15s)
+MAX_CONN = 4                # conexoes paralelas maximas (gentil com CDNs)
+RETRIES = 10                # tentativas de reconexao por conexao
+BACKOFF = 1.5               # segundos base entre tentativas (cresce ate 12s)
+ZERO_BAIL = 3               # se nao receber NENHUM byte apos N quedas -> hotlink
 
 # arquivo de log (o app pode trocar via set_log_file)
 LOG_FILE = os.path.join(tempfile.gettempdir(), "downloadfirm_downloads.log")
@@ -99,22 +100,22 @@ def human(n):
         n /= 1024.0
 
 
-def _fetch_range(url, part, first, last, ranges, on_bytes, cancel):
+def _fetch_range(url, part, first, last, ranges, on_bytes, cancel, note=None):
     """Baixa [first..last] (abs) para o arquivo 'part' no offset (local ao segmento),
     com reconexao e retomada. last=None => ate o fim (tamanho desconhecido).
     Levanta Cancelled/HotlinkBlocked/SizeMismatch/erro apos esgotar as tentativas."""
     seglen = (last - first + 1) if last is not None else None
     attempt = 0
+    ever = (os.path.getsize(part) if os.path.exists(part) else 0) > 0  # ja recebeu algo?
+    zero_tries = 0                                                     # quedas sem receber byte
     while True:
         if cancel and cancel():
             raise Cancelled()
         have = os.path.getsize(part) if os.path.exists(part) else 0
         if seglen is not None and have >= seglen:
             return
-        # sem suporte a Range e ja temos dados: nao da pra retomar -> recomeca
         if have > 0 and not ranges:
-            open(part, "wb").close()
-            have = 0
+            open(part, "wb").close(); have = 0
         try:
             hdr = {}
             if ranges:
@@ -123,7 +124,6 @@ def _fetch_range(url, part, first, last, ranges, on_bytes, cancel):
             with urllib.request.urlopen(_req(url, hdr), timeout=TIMEOUT) as r:
                 code = r.getcode()
                 if ranges and have > 0 and code == 200:
-                    # servidor ignorou o Range: reinicia do zero este segmento
                     if first != 0:
                         raise HotlinkBlocked("sem suporte a Range para segmento")
                     open(part, "wb").close(); have = 0
@@ -142,14 +142,15 @@ def _fetch_range(url, part, first, last, ranges, on_bytes, cancel):
                         buf = r.read(want)
                         if not buf:
                             break
+                        if not ever:
+                            ever = True
+                            if note:
+                                note("baixando...")
                         f.write(buf)
                         on_bytes(len(buf))
             cur = os.path.getsize(part)
-            if seglen is None:
-                return                      # tamanho desconhecido: fim natural = ok
-            if cur >= seglen:
+            if seglen is None or cur >= seglen:
                 return
-            # terminou antes do esperado (conexao caiu): tenta retomar
             raise ConnectionError("fim prematuro: %d/%d bytes" % (cur, seglen))
         except Cancelled:
             raise
@@ -159,18 +160,25 @@ def _fetch_range(url, part, first, last, ranges, on_bytes, cancel):
             if e.code in (401, 403):
                 raise HotlinkBlocked(str(e.code))
             attempt += 1
-            log("HTTP %s em %s (tentativa %d/%d)" % (e.code, part, attempt, RETRIES))
+            log("HTTP %s em %s (tentativa %d/%d)" % (e.code, os.path.basename(part), attempt, RETRIES))
         except (urllib.error.URLError, OSError, ConnectionError) as e:
             attempt += 1
+            # servidor que fecha sem enviar nada (hotlink): nao insiste
+            if not ever:
+                zero_tries += 1
+                if zero_tries >= ZERO_BAIL:
+                    raise HotlinkBlocked("servidor fechou a conexao sem enviar dados")
             log("erro '%s' em %s (tentativa %d/%d)" % (e, os.path.basename(part), attempt, RETRIES))
+        if note:
+            note("reconectando (tentativa %d)..." % attempt)
         if attempt >= RETRIES:
-            raise SizeMismatch("falha ao completar %s apos %d tentativas" % (part, RETRIES))
-        time.sleep(min(BACKOFF * attempt, 15.0))
+            raise SizeMismatch("falha ao completar %s apos %d tentativas" % (os.path.basename(part), RETRIES))
+        time.sleep(min(BACKOFF * attempt, 12.0))
 
 
-def download(url, dest, progress=None, cancel=None, connections=MAX_CONN):
+def download(url, dest, progress=None, cancel=None, connections=MAX_CONN, note=None):
     """Baixa url -> dest com reconexao, retomada e verificacao de tamanho.
-    progress(done,total,speed_bps). cancel()->bool.
+    progress(done,total,speed_bps). cancel()->bool. note(msg) status de conexao.
     Levanta HotlinkBlocked se o CDN recusar; SizeMismatch se nao fechar o tamanho."""
     total, ranges, final = probe(url)
     url = final or url
@@ -188,61 +196,75 @@ def download(url, dest, progress=None, cancel=None, connections=MAX_CONN):
                     sp = state["done"] / max(now - t0, 1e-6)
                     progress(state["done"], total, sp)
 
-    parts = []
-    use_parallel = ranges and total > 4 * 1024 * 1024 and connections > 1
-    try:
-        if use_parallel:
-            n = min(connections, max(1, total // (1024 * 1024)))
-            seg = total // n
-            bounds = [(i * seg, (total - 1) if i == n - 1 else (i * seg + seg - 1)) for i in range(n)]
-            parts = [dest + ".part%d" % i for i in range(n)]
-            # retoma contagem do que ja existe em cada parte
-            for p, (s, e) in zip(parts, bounds):
-                if os.path.exists(p):
-                    state["done"] += min(os.path.getsize(p), e - s + 1)
-            errors = []
+    def _single():
+        tmp = dest + ".part"
+        state["done"] = min(os.path.getsize(tmp), total or os.path.getsize(tmp)) if os.path.exists(tmp) else 0
+        _fetch_range(url, tmp, 0, (total - 1) if total else None, ranges, on_bytes, cancel, note)
+        return tmp
 
-            def runner(p, s, e):
-                try:
-                    _fetch_range(url, p, s, e, True, on_bytes, cancel)
-                except Exception as ex:
-                    errors.append(ex)
-            threads = [threading.Thread(target=runner, args=(p, s, e), daemon=True)
-                       for p, (s, e) in zip(parts, bounds)]
-            for t in threads:
-                t.start()
-            for t in threads:
-                t.join()
-            if errors:
-                for ex in errors:
-                    if isinstance(ex, Cancelled):
-                        raise Cancelled()
-                    if isinstance(ex, HotlinkBlocked):
-                        raise HotlinkBlocked("403")
-                raise errors[0]
-            # verifica cada parte e concatena
-            for p, (s, e) in zip(parts, bounds):
-                if os.path.getsize(p) != (e - s + 1):
-                    raise SizeMismatch("segmento incompleto: %s" % os.path.basename(p))
-            tmp = dest + ".part"
-            with open(tmp, "wb") as out:
-                for p in parts:
-                    with open(p, "rb") as f:
-                        while True:
-                            b = f.read(1 << 20)
-                            if not b:
-                                break
-                            out.write(b)
+    def _parallel(n):
+        seg = total // n
+        bounds = [(i * seg, (total - 1) if i == n - 1 else (i * seg + seg - 1)) for i in range(n)]
+        parts = [dest + ".part%d" % i for i in range(n)]
+        for p, (s, e) in zip(parts, bounds):
+            if os.path.exists(p):
+                state["done"] += min(os.path.getsize(p), e - s + 1)
+        errors = []
+
+        def runner(p, s, e):
+            try:
+                _fetch_range(url, p, s, e, True, on_bytes, cancel, note)
+            except Exception as ex:
+                errors.append(ex)
+        threads = [threading.Thread(target=runner, args=(p, s, e), daemon=True)
+                   for p, (s, e) in zip(parts, bounds)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        if errors:
+            if any(isinstance(ex, Cancelled) for ex in errors):
+                raise Cancelled()
+            if any(isinstance(ex, HotlinkBlocked) for ex in errors):
+                raise HotlinkBlocked("servidor recusou download paralelo")
+            raise errors[0]
+        for p, (s, e) in zip(parts, bounds):
+            if os.path.getsize(p) != (e - s + 1):
+                raise SizeMismatch("segmento incompleto: %s" % os.path.basename(p))
+        tmp = dest + ".part"
+        with open(tmp, "wb") as out:
             for p in parts:
-                _safe_rm(p)
-            parts = []
-        else:
-            tmp = dest + ".part"
-            if os.path.exists(tmp):
-                state["done"] = min(os.path.getsize(tmp), total or os.path.getsize(tmp))
-            _fetch_range(url, tmp, 0, (total - 1) if total else None, ranges, on_bytes, cancel)
+                with open(p, "rb") as f:
+                    while True:
+                        b = f.read(1 << 20)
+                        if not b:
+                            break
+                        out.write(b)
+        for p in parts:
+            _safe_rm(p)
+        return tmp
 
-        # verificacao final de tamanho
+    try:
+        use_parallel = ranges and total > 4 * 1024 * 1024 and connections > 1
+        try:
+            if use_parallel:
+                n = min(connections, max(1, total // (1024 * 1024)))
+                tmp = _parallel(n)
+            else:
+                tmp = _single()
+        except HotlinkBlocked as e:
+            # paralelo bloqueado: tenta UMA conexao antes de desistir
+            if use_parallel:
+                log("paralelo bloqueado (%s); tentando 1 conexao" % e)
+                if note:
+                    note("servidor recusou varias conexoes; tentando 1...")
+                for i in range(connections):
+                    _safe_rm(dest + ".part%d" % i)
+                state["done"] = 0
+                tmp = _single()
+            else:
+                raise
+
         final_size = os.path.getsize(tmp)
         if total and final_size != total:
             log("ERRO tamanho: %d/%d bytes em %s" % (final_size, total, dest))
@@ -257,9 +279,6 @@ def download(url, dest, progress=None, cancel=None, connections=MAX_CONN):
         raise
     except HotlinkBlocked as e:
         log("bloqueado (hotlink) %s: %s" % (url, e))
-        for p in parts:
-            _safe_rm(p)
-        _safe_rm(dest + ".part")
         raise
     except Exception as e:
         log("falha: %s (%s)" % (dest, e))

@@ -7,8 +7,9 @@ So biblioteca padrao (Python 3)."""
 import os, sys, json, re, html, math, random, time, locale, threading, webbrowser
 import urllib.request, urllib.error
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 import updater
+import downloader
 
 UA = "DownloadFirm/1.0 (+firmware link resolver; single-user)"
 OUR_REPO = "https://raw.githubusercontent.com/downloadfirm-crypto/realmefw/main/"
@@ -772,8 +773,88 @@ class App(tk.Tk):
 
     def _download(self):
         u = self._cur()
-        if u:
-            webbrowser.open_new_tab(u); self._set_status("Download: " + u)
+        if not u:
+            return
+        name = u.split("?")[0].rstrip("/").split("/")[-1] or "firmware.zip"
+        dest = filedialog.asksaveasfilename(
+            title=self.t("download"), initialfile=name,
+            defaultextension=os.path.splitext(name)[1] or ".zip",
+            filetypes=[("Firmware", "*.zip *.ozip *.ofp *.tar *.md5 *.*"), ("Todos", "*.*")])
+        if not dest:
+            return
+        self._dl_dialog(u, dest)
+
+    def _dl_dialog(self, url, dest):
+        win = tk.Toplevel(self)
+        win.title(self.t("download")); win.geometry("560x210"); win.configure(bg=CARD)
+        win.transient(self); win.resizable(False, False)
+        cancel = {"v": False}
+        win.protocol("WM_DELETE_WINDOW", lambda: cancel.update(v=True))
+        tk.Label(win, text=os.path.basename(dest), bg=CARD, fg=TXT,
+                 font=("Segoe UI", 11, "bold")).pack(anchor="w", padx=18, pady=(16, 2))
+        tk.Label(win, text=url, bg=CARD, fg=MUTE, font=("Segoe UI", 8)).pack(anchor="w", padx=18)
+        bar = ttk.Progressbar(win, mode="indeterminate", maximum=100)
+        bar.pack(fill="x", padx=18, pady=(14, 4)); bar.start(12)
+        info = tk.Label(win, text=self.t("connecting") if "connecting" in T.get(self.lang, {}) else "conectando...",
+                        bg=CARD, fg=SUB, font=("Segoe UI", 9))
+        info.pack(anchor="w", padx=18)
+        bf = ttk.Frame(win, style="Card.TFrame"); bf.pack(fill="x", padx=18, pady=14)
+        bcancel = ttk.Button(bf, text="Cancelar", style="Soft.TButton",
+                             command=lambda: cancel.update(v=True))
+        bcancel.pack(side="left")
+
+        def prog(done, total, speed):
+            def ui():
+                if not win.winfo_exists():
+                    return
+                if total:
+                    if str(bar["mode"]) != "determinate":
+                        bar.stop(); bar.config(mode="determinate")
+                    bar.config(value=done * 100.0 / total)
+                    eta = (total - done) / speed if speed > 0 else 0
+                    info.config(text="%s / %s   -   %s/s   -   ETA %ds" % (
+                        downloader.human(done), downloader.human(total),
+                        downloader.human(speed), int(eta)))
+                else:
+                    info.config(text="%s   -   %s/s" % (downloader.human(done), downloader.human(speed)))
+            self.after(0, ui)
+
+        def work():
+            try:
+                downloader.download(url, dest, progress=prog, cancel=lambda: cancel["v"])
+            except downloader.Cancelled:
+                self.after(0, lambda: (win.winfo_exists() and win.destroy(),
+                                       self._set_status("Download cancelado")))
+                return
+            except downloader.HotlinkBlocked:
+                def hb():
+                    if win.winfo_exists():
+                        win.destroy()
+                    if messagebox.askyesno("CDN bloqueado",
+                            "Este servidor recusa download direto (protecao de link).\n"
+                            "Abrir no navegador para baixar?"):
+                        webbrowser.open_new_tab(url)
+                self.after(0, hb)
+                return
+            except Exception as e:
+                msg = str(e)
+                self.after(0, lambda: (win.winfo_exists() and win.destroy(),
+                                       messagebox.showerror("Erro", "Falha no download:\n%s" % msg)))
+                return
+
+            def done_ui():
+                if win.winfo_exists():
+                    win.destroy()
+                self._set_status("Concluido: " + dest)
+                if messagebox.askyesno("Pronto", "Download concluido:\n%s\n\nAbrir a pasta?" % dest):
+                    try:
+                        os.startfile(os.path.dirname(dest))
+                    except Exception:
+                        pass
+            self.after(0, done_ui)
+
+        threading.Thread(target=work, daemon=True).start()
+        win.update_idletasks()
 
     # ---------- update do app ----------
     def _check_update(self, manual=False):
@@ -786,18 +867,82 @@ class App(tk.Tk):
 
     def _on_upd(self, info, manual):
         if info.get("error"):
+            # falha de rede: NAO bloqueia o app (fail-open), so avisa se foi manual
             if manual:
                 self._set_status("Update: " + info["error"])
             return
         if info.get("_newer"):
-            try:
-                self.btn_upd.config(text="⬆ v%s!" % info.get("version"))
-            except Exception:
-                pass
             self._set_status(self.t("new_version", info.get("version")))
-            self._update_dialog(info)
+            self._force_update_gate(info)        # OBRIGATORIO: trava o app
         elif manual:
             self._set_status(self.t("up_to_date", updater.APP_VERSION))
+
+    def _force_update_gate(self, info):
+        g = getattr(self, "_gate", None)
+        if g is not None and g.winfo_exists():
+            return
+        win = tk.Toplevel(self); self._gate = win
+        win.title("Atualizacao obrigatoria"); win.geometry("600x430"); win.configure(bg=CARD)
+        win.transient(self); win.resizable(False, False)
+        win.protocol("WM_DELETE_WINDOW", lambda: None)   # nao deixa fechar no X
+        tk.Label(win, text="⬆  " + ({"pt": "Atualizacao obrigatoria", "es": "Actualizacion obligatoria"}
+                 .get(self.lang, "Mandatory update")), bg=CARD, fg=TXT,
+                 font=("Segoe UI", 17, "bold")).pack(anchor="w", padx=18, pady=(18, 2))
+        tk.Label(win, text="v%s   →   v%s" % (updater.APP_VERSION, info.get("version")),
+                 bg=CARD, fg=SUB, font=("Segoe UI", 10)).pack(anchor="w", padx=18)
+        tk.Label(win, text=({"pt": "Para continuar usando o Download Firm, instale a atualizacao.",
+                             "es": "Para seguir usando Download Firm, instala la actualizacion."}
+                 .get(self.lang, "To keep using Download Firm, install the update.")),
+                 bg=CARD, fg="#ffd98a", font=("Segoe UI", 10)).pack(anchor="w", padx=18, pady=(8, 0))
+        notes = tk.Text(win, height=8, wrap="word", bg=FIELD, fg=TXT, bd=0, highlightthickness=1,
+                        highlightbackground=BORDER, padx=8, pady=6)
+        notes.pack(fill="both", expand=True, padx=18, pady=10)
+        notes.insert("1.0", info.get("notes") or ""); notes.config(state="disabled")
+        bar = ttk.Progressbar(win, mode="determinate", maximum=100)
+        stt = tk.Label(win, text="", bg=CARD, fg=MUTE, font=("Segoe UI", 8))
+        bf = ttk.Frame(win, style="Card.TFrame"); bf.pack(fill="x", padx=18, pady=(0, 14))
+
+        def start():
+            bdl.config(state="disabled"); bx.config(state="disabled")
+            bar.pack(fill="x", padx=18); stt.pack(anchor="w", padx=18)
+            stt.config(text="baixando e verificando SHA-256...")
+
+            def prog(done, total):
+                pct = (done * 100 / total) if total else 0
+                self.after(0, lambda: (bar.config(value=pct),
+                           stt.config(text="%.1f MB%s" % (done / 1e6,
+                                      (" / %.1f MB" % (total / 1e6)) if total else ""))))
+
+            def work():
+                try:
+                    path = updater.download_update(info, prog)
+                except Exception as e:
+                    self.after(0, lambda: (stt.config(text="Falhou: %s" % e),
+                               bdl.config(state="normal"), bx.config(state="normal")))
+                    return
+
+                def done_ui():
+                    if getattr(sys, "frozen", False) and path.lower().endswith(".exe") and \
+                            info.get("type", "replace") == "replace":
+                        updater.apply_update(path, sys.executable); self.destroy()
+                    else:
+                        messagebox.showinfo("Update", "Baixado e verificado:\n%s" % path)
+                        try:
+                            os.startfile(os.path.dirname(path))
+                        except Exception:
+                            pass
+                self.after(0, done_ui)
+            threading.Thread(target=work, daemon=True).start()
+
+        bdl = ttk.Button(bf, text="⬇ Baixar e atualizar agora", style="Dl.TButton", command=start)
+        bdl.pack(side="left")
+        bx = ttk.Button(bf, text="Sair", style="Soft.TButton", command=self.destroy)
+        bx.pack(side="left", padx=8)
+        win.update_idletasks()
+        try:
+            win.grab_set()                 # modal: trava a janela principal
+        except tk.TclError:
+            pass
 
     def _update_dialog(self, info):
         win = tk.Toplevel(self); win.title("Update"); win.geometry("560x380"); win.configure(bg=CARD)
